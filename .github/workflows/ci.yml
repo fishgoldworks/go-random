@@ -1,0 +1,112 @@
+name: Verify library
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release-candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 8.0.0
+      - name: Keep the exact minimum consumer runtime
+        shell: bash
+        run: echo "NODE8_BIN=$(node -p process.execPath)" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v7
+        with:
+          # Exercise the exact contributor minimum, not a floating major.
+          node-version: 22.16.0
+          cache: npm
+      - run: npm ci
+      # Build and pack once; installed Node 8, modern Node and Chrome share it.
+      - run: npm run verify:all
+      - name: Reject generated drift
+        run: |
+          npm run docs
+          git diff --exit-code -- README.md docs/API.md
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-candidate
+          path: |
+            artifacts/*.tgz
+            artifacts/*.tgz.sha256
+          if-no-files-found: error
+
+  consumers:
+    needs: release-candidate
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: [22, 24, 26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 8.0.0
+      - name: Keep the exact minimum consumer runtime
+        shell: bash
+        run: echo "NODE8_BIN=$(node -p process.execPath)" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-candidate
+          path: artifacts
+      - run: npm ci
+      - name: Verify the shared archive without rebuilding
+        shell: bash
+        run: |
+          archives=(artifacts/*.tgz)
+          test "${#archives[@]}" -eq 1
+          npm run test:package -- "${archives[0]}"
+
+  legacy-consumers:
+    needs: release-candidate
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: ['12.17.0', '13.0.0', '14.0.0']
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+      - run: echo "CONSUMER_NODE=$(node -p process.execPath)" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-candidate
+          path: artifacts
+      - run: npm ci
+      - name: Check compatible module formats and emitted TypeScript on the same candidate
+        shell: bash
+        run: |
+          shopt -s nullglob
+          archives=(artifacts/*.tgz)
+          if [ "${#archives[@]}" -ne 1 ]; then
+            echo "Expected exactly one release-candidate archive" >&2
+            exit 1
+          fi
+          npm run test:package -- "${archives[0]}" --node "$CONSUMER_NODE"

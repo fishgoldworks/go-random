@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><title>go-random browser contracts</title>
+  <body>
+    <pre id="results">pending</pre>
+    <script src="../../package/dist/go-random.js"></script>
+    <script>
+      window.readableRandom = window.Random;
+    </script>
+    <script src="../../package/dist/go-random.min.js"></script>
+    <script>
+      window.compactRandom = window.Random;
+    </script>
+    <script src="contracts.js"></script>
+    <script type="module">
+      try {
+        const esm = await import('../../package/es/index.js');
+        const int = await import('../../package/es/randInt.js');
+        if (int.default !== esm.randInt) throw new Error('ESM subpath identity mismatch');
+        const counts = {
+          readable: runBrowserContracts(readableRandom),
+          minified: runBrowserContracts(compactRandom),
+          esm: runBrowserContracts(esm.default)
+        };
+        document.getElementById('results').textContent = JSON.stringify({ ok: true, counts });
+      } catch (error) {
+        document.getElementById('results').textContent = JSON.stringify({
+          ok: false,
+          error: String(error),
+          stack: error.stack
+        });
+      }
+    </script>
+  </body>
+</html>
