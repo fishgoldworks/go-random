@@ -1,6 +1,6 @@
 # Go Random
 
-**Generate random values, select collection entries and shuffle arrays.**
+**Generate random values, pick items at random and shuffle arrays.**
 
 [![Source line coverage](https://img.shields.io/badge/coverage-100%25-brightgreen.svg)](#development)
 [![Documentation](https://img.shields.io/badge/docs-100%25-brightgreen.svg)](docs/API.md)
