@@ -54,6 +54,7 @@ for (const [name, example] of [
   });
 
 test('README: scalar alternatives preserve the sign of zero for valid outcomes', async () => {
+  const baseline = await checkReadme(document, { root });
   const result = await checkReadme(withExample('-0; // => -0 or 1\n0; // => 0 or 1'), { root });
-  assert(result.propertyAssertions >= 45);
+  assert.equal(result.propertyAssertions - baseline.propertyAssertions, 2);
 });

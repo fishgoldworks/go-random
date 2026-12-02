@@ -1,5 +1,15 @@
 {
   "compilerOptions": {
     "baseUrl": "src"
-  }
+  },
+  "exclude": [
+    "node_modules",
+    "package",
+    "artifacts",
+    "coverage",
+    ".build-backup-*",
+    ".build-stage-*",
+    "**/.tmp/**",
+    "**/temp/**"
+  ]
 }

@@ -141,7 +141,9 @@ for (const [alias, canonical, makeArgs] of operations) {
       assert.equal(arguments.length, 0);
       draws++;
       if (state === 'throw') throw failure;
-      if (state === 'invalid') return NaN;
+      if (state === 'invalid') {
+        return NaN;
+      }
       return 0.375;
     });
     const detached = bound[alias];

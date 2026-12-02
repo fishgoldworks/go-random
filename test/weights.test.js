@@ -40,6 +40,7 @@ for (const name of ['randIndex', 'randPick']) {
       result(1)
     );
   });
+
   test(`${name}: all excluded weights give a sentinel without a random draw`, () => {
     assert.equal(R[name](['a', 'b', 'c'], [0, NaN, -1], noRandom), name === 'randIndex' ? -1 : undefined);
   });
@@ -77,13 +78,16 @@ for (const name of ['randIndex', 'randPick']) {
       result(1)
     );
   });
+
   test(`${name}: extra own enumerable weight keys are rejected`, () => {
     assert.throws(() => R[name]({ a: 'a' }, { a: 1, typo: 1 }), RangeError);
     assert.throws(() => R[name]({}, { typo: 0 }), RangeError);
   });
+
   test(`${name}: empty named weight sets give a sentinel`, () => {
     assert.equal(R[name]({ a: 'a' }, {}, noRandom), name === 'randIndex' ? -1 : undefined);
   });
+
   test(`${name}: foreign-realm and null-prototype named weights work`, () => {
     for (const ratios of [Object.assign(Object.create(null), { b: 1 }), vm.runInNewContext('({b: 1})')]) {
       assert.equal(
@@ -104,6 +108,7 @@ test('weights: special own record keys never leak Object.prototype weights', () 
   );
   assert.equal(R.randPick(values, {}, noRandom), undefined);
 });
+
 test('weights: only own named properties supply a weight', (t) => {
   t.mock.method(Object.prototype, 'toString', () => 'unused');
   assert.equal(
@@ -111,6 +116,7 @@ test('weights: only own named properties supply a weight', (t) => {
     'b'
   );
 });
+
 test('weights: a non-enumerable own weight may correspond to an enumerable item key', () => {
   const ratios = {};
   Object.defineProperty(ratios, 'a', { value: 1 });
@@ -119,6 +125,7 @@ test('weights: a non-enumerable own weight may correspond to an enumerable item 
     'a'
   );
 });
+
 test('weights: non-enumerable extra names and symbols are ignored', () => {
   const ratios = { a: 1, [Symbol('extra')]: 1 };
   Object.defineProperty(ratios, 'extra', { value: 1 });
@@ -127,6 +134,7 @@ test('weights: non-enumerable extra names and symbols are ignored', () => {
     'a'
   );
 });
+
 test('weights: each accessor weight is read once, before drawing', () => {
   let reads = 0;
   const weights = [0, 1];
@@ -144,6 +152,7 @@ test('weights: each accessor weight is read once, before drawing', () => {
     'b'
   );
 });
+
 test('weights: a source cannot change already-snapshotted weights', () => {
   const weights = [1, 0];
   assert.equal(
@@ -155,6 +164,7 @@ test('weights: a source cannot change already-snapshotted weights', () => {
     'a'
   );
 });
+
 test('weights: arbitrary object conversion hooks are not executed', () => {
   const value = {
     valueOf() {
@@ -166,6 +176,7 @@ test('weights: arbitrary object conversion hooks are not executed', () => {
     'b'
   );
 });
+
 test('weights: throwing weight accessors propagate their error', () => {
   const error = new Error('weight failed');
   const weights = [1];
@@ -179,6 +190,7 @@ test('weights: throwing weight accessors propagate their error', () => {
     (value) => value === error
   );
 });
+
 test('weights: large arrays avoid function argument limits', () => {
   const count = 200000;
   const items = new Array(count),
@@ -188,11 +200,13 @@ test('weights: large arrays avoid function argument limits', () => {
     count / 2
   );
 });
+
 test('weights: deterministic bucket sizes correspond to the requested ratios', () => {
   const counts = [0, 0, 0];
   for (let i = 0; i < 6000; i++) counts[R.randIndex(['a', 'b', 'c'], [1, 2, 3], () => (i + 0.5) / 6000)]++;
   assert.deepEqual(counts, [1000, 2000, 3000]);
 });
+
 test('weights: rounding a draw to the total never selects a zero-weight tail', () => {
   assert.equal(
     R.randIndex(['a', 'b', 'c'], [1, 2 ** -53, 0], () => nearOne),

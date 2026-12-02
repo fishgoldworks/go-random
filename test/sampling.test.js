@@ -14,11 +14,13 @@ for (const p of [0.1, 0.5, 0.9]) {
       R.randChance(p, () => 0),
       true
     ));
+
   test(`chance: draw at probability ${p} fails`, () =>
     assert.equal(
       R.randChance(p, () => p),
       false
     ));
+
   test(`chance: high draw at probability ${p} fails`, () =>
     assert.equal(
       R.randChance(p, () => nearOne),
@@ -74,7 +76,9 @@ for (const [name, make, expected] of collectionCases) {
 }
 for (const input of [null, undefined, false, 23, [], new Set(), {}, '']) {
   test(`shuffle: empty ${String(input)}`, () => assert.deepEqual(R.randShuffle(input, noRandom), []));
+
   test(`sample: empty ${String(input)}`, () => assert.deepEqual(R.randSample(input, 0, noRandom), []));
+
   test(`picker: empty ${String(input)}`, () => assert.equal(R.createPicker(input, undefined, noRandom)(), undefined));
 }
 for (const operation of ['randShuffle', 'randSample']) {
@@ -85,11 +89,13 @@ for (const operation of ['randShuffle', 'randSample']) {
         : R[operation](['a', 'a', 'b'], 3, seeded(1));
     assert.deepEqual(result.sort(), ['a', 'a', 'b']);
   });
+
   test(`${operation}: preserves item identity`, () => {
     const item = {};
     const result = operation === 'randShuffle' ? R[operation]([item], noRandom) : R[operation]([item], 1, noRandom);
     assert.equal(result[0], item);
   });
+
   test(`${operation}: materializes holes as undefined entries`, () => {
     const a = new Array(3);
     a[1] = 'x';
@@ -115,32 +121,38 @@ test('sample: zero avoids iteration', () => {
   };
   assert.deepEqual(R.randSample(input, 0, noRandom), []);
 });
+
 test('sample: every ordered pair is reachable for three entries', () => {
   const outcomes = new Set();
   for (let seed = 0; seed < 200; seed++) outcomes.add(JSON.stringify(R.randSample([0, 1, 2], 2, seeded(seed))));
   assert.equal(outcomes.size, 6);
 });
+
 test('shuffle: all permutations of three entries are reachable', () => {
   const outcomes = new Set();
   for (let seed = 0; seed < 200; seed++) outcomes.add(JSON.stringify(R.randShuffle([0, 1, 2], seeded(seed))));
   assert.equal(outcomes.size, 6);
 });
+
 test('shuffle: two-item endpoint draws keep or swap', () => {
   assert.deepEqual(
     R.randShuffle(['a', 'b'], () => 0),
     ['b', 'a']
   );
+
   assert.deepEqual(
     R.randShuffle(['a', 'b'], () => 0.75),
     ['a', 'b']
   );
 });
+
 test('shuffleInPlace: same array, correct permutation', () => {
   const a = [1, 2, 3];
   const out = R.randShuffleInPlace(a, () => 0);
   assert.equal(out, a);
   assert.deepEqual(a, [2, 3, 1]);
 });
+
 test('shuffleInPlace: empty/singleton avoid drawing', () => {
   const a = [];
   assert.equal(R.randShuffleInPlace(a, noRandom), a);
@@ -175,6 +187,7 @@ test('picker: item and weight snapshots are independent from caller arrays', () 
   b.id = 9;
   assert.equal(pick().id, 9);
 });
+
 test('picker: source errors are lazy, constructor does not draw', () => {
   let calls = 0;
   const source = () => {
@@ -186,6 +199,7 @@ test('picker: source errors are lazy, constructor does not draw', () => {
   assert.throws(pick, /draw/);
   assert.equal(calls, 1);
 });
+
 test('picker: one-shot iterator and getters read only at creation', () => {
   let reads = 0;
   const a = [
@@ -206,6 +220,7 @@ test('picker: one-shot iterator and getters read only at creation', () => {
   assert.equal(pick(), 1);
   assert.equal(reads, 1);
 });
+
 test('picker: named weights snapshot aligns with values', () => {
   const items = { a: 'A', b: 'B' },
     weights = { b: 2 };
@@ -215,10 +230,12 @@ test('picker: named weights snapshot aligns with values', () => {
   weights.b = 0;
   assert.equal(pick(), 'B');
 });
+
 test('picker: empty and all-excluded weights return undefined without drawing', () => {
   assert.equal(R.createPicker([], [], noRandom)(), undefined);
   assert.equal(R.createPicker([1, 2], [0, -1], noRandom)(), undefined);
 });
+
 test('picker: positive infinities dominate finite weights', () => {
   assert.equal(R.createPicker(['a', 'b'], [3, Infinity], () => 0)(), 'b');
 });
@@ -227,13 +244,16 @@ for (const weights of [[1], [1, 2, 3]]) {
     assert.throws(() => R.createPicker([1, 2], weights), RangeError));
 }
 test('picker: extra named weights rejected', () => assert.throws(() => R.createPicker({ a: 1 }, { b: 1 }), RangeError));
+
 test('picker: weighted boundaries exclude zero buckets', () => {
   const pick = R.createPicker(['zero', 'a', 'b', 'zero2'], [0, 1, 1, 0], sequence([0, 0.5, nearOne]));
   assert.equal(pick(), 'a');
   assert.equal(pick(), 'b');
   assert.equal(pick(), 'b');
 });
+
 test('picker: unweighted singleton skips draw', () => assert.equal(R.createPicker(['a'], undefined, noRandom)(), 'a'));
+
 test('picker: large weights do not expand function arguments', () => {
   const items = Array.from({ length: 200000 }, (_, i) => i);
   const weights = new Array(items.length).fill(0);
@@ -271,6 +291,7 @@ test('factory: calls remain safe when methods are detached', () => {
   assert.equal(randInt(3), 0);
   assert.deepEqual(randSample([1, 2], 1), [1]);
 });
+
 test('factory: source exceptions propagate from bound methods', () => {
   const error = new Error('boom');
   const random = R.createRandom(() => {
@@ -281,6 +302,7 @@ test('factory: source exceptions propagate from bound methods', () => {
     (value) => value === error
   );
 });
+
 test('factory: source is captured on construction', () => {
   const before = Math.random;
   try {
@@ -292,6 +314,7 @@ test('factory: source is captured on construction', () => {
     Math.random = before;
   }
 });
+
 test('factory: numeric zero/one/two-argument defaults match direct calls', () => {
   const random = R.createRandom(() => 0);
   assert.equal(random.randInt(), 0);
@@ -327,6 +350,7 @@ for (const [name, call] of drawingCalls) {
       (x) => x === error
     );
   });
+
   test(`${name}: deterministic repeatability`, () => {
     const a = seeded(19),
       b = seeded(19);

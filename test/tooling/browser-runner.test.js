@@ -10,11 +10,14 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 function alive(pid) {
   try {
     process.kill(pid, 0);
-    if (process.platform === 'linux' && fs.readFileSync('/proc/' + pid + '/stat', 'utf8').split(') ')[1][0] === 'Z')
+    if (process.platform === 'linux' && fs.readFileSync('/proc/' + pid + '/stat', 'utf8').split(') ')[1][0] === 'Z') {
       return false;
+    }
     return true;
   } catch (error) {
-    if (error.code === 'ESRCH' || error.code === 'ENOENT') return false;
+    if (error.code === 'ESRCH' || error.code === 'ENOENT') {
+      return false;
+    }
     throw error;
   }
 }

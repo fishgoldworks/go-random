@@ -30,6 +30,12 @@ for (const [name, oldText, newText, pattern] of [
     '- [API summary](#api-summary)\n- [Full API documentation](docs/API.md)',
     /Contents must link within the current document/
   ],
+  [
+    'Contents link to the summary instead of the detailed section',
+    '- [Random generation](#random-generation-1)',
+    '- [Random generation](#random-generation)',
+    /Contents must link Random generation/
+  ],
   ['missing public section', '### `randPick(collection?, ratios?, random?)`\n', '### `Pick a value`\n', /randPick/],
   ['missing constant section', '### `DEFAULT_STRING_LENGTH`\n', '### `Missing constant`\n', /DEFAULT_STRING_LENGTH/],
   ['broken anchor', '(#randintmin-max-random)', '(#missing-function)', /missing-function/],
@@ -39,7 +45,7 @@ for (const [name, oldText, newText, pattern] of [
     'randBool(() => 0);       // => true',
     /randBool/
   ],
-  ['bad import', 'from "go-random/randInt"', 'from "go-random/not-an-export"', /not-an-export/],
+  ['bad import', 'from "go-random/randBool"', 'from "go-random/not-an-export"', /not-an-export/],
   [
     'JavaScript error',
     /randBool\(\);[ \t]+\/\/ => true or false/,
@@ -52,7 +58,12 @@ for (const [name, oldText, newText, pattern] of [
     'const selectedUsers: string = randSample(users, 2);',
     /TypeScript/
   ],
-  ['broken browser script path', 'src="dist/go-random.min.js"', 'src="dist/missing.js"', /missing.js/]
+  [
+    'broken browser script path',
+    'src="https://cdn.jsdelivr.net/npm/go-random@' + require('../../package.json').version + '/dist/go-random.min.js"',
+    'src="dist/missing.js"',
+    /missing.js/
+  ]
 ])
   test(`README: detects ${name}`, async () => {
     await assert.rejects(checkReadme(replace(oldText, newText), options), pattern);
@@ -63,18 +74,21 @@ test('README: missing expected exception fails rather than being counted', async
     /TypeError/
   );
 });
+
 test('README: unsupported expected-error name fails explicitly', async () => {
   await assert.rejects(
     checkReadme(document + '\n```javascript\nrandBool(); // => throws ImaginaryError\n```\n', options),
     /ImaginaryError/
   );
 });
+
 test('README: deterministic undefined results are checked', async () => {
   await assert.rejects(
     checkReadme(document + '\n```javascript\nrandBool(() => 0); // => undefined\n```\n', options),
     /undefined/
   );
 });
+
 test('README: multiline statements are executed with their shared block context', async () => {
   const result = await checkReadme(
     document + '\n```javascript\nconst list = [\n "a",\n "b"\n];\nrandPick(list, undefined, () => 0); // => "a"\n```\n',
@@ -82,11 +96,17 @@ test('README: multiline statements are executed with their shared block context'
   );
   assert(result.exactAssertions >= 101);
 });
+
 test('README: local links must resolve', async () => {
   await assert.rejects(
     checkReadme(document + '\n[Missing local file](DOES-NOT-EXIST.md)\n', options),
     /DOES-NOT-EXIST/
   );
+});
+
+test('README: preserves the old createRandom link', async () => {
+  const linked = replace('## Usage', '[Generator factory](docs/API.md#createrandomrandom)\n\n## Usage');
+  await checkReadme(linked, options);
 });
 
 test('README: missing named exports fail even when an import is not called', async () => {
@@ -95,6 +115,7 @@ test('README: missing named exports fail even when an import is not called', asy
     /definitelyNotExported/
   );
 });
+
 test('README: unclosed example fences fail explicitly', async () => {
   await assert.rejects(checkReadme(document + '\n```javascript\nrandInt(1, 6);\n', options), /fence/);
 });
@@ -105,16 +126,18 @@ test('README: API summary must include return types', async () => {
     /summary schema/
   );
 });
+
 test('README: changed signatures cannot conceal duplicate function sections', async () => {
   await assert.rejects(
     checkReadme(document + '\n### `randBool(other)`\n', options),
     /duplicate public section randBool/
   );
 });
-test('README: alias summary coverage is independent of its mapping table', async () => {
-  const changed = document.replace(/^\| \[\x60int\x60\]\(docs\/API\.md#[^)]+\).*\n/m, '');
+
+test('README: alias references remain discoverable from the overview', async () => {
+  const changed = document.replaceAll('](docs/API.md#namespace-aliases)', '](docs/API.md)');
   assert.notEqual(changed, document);
-  await assert.rejects(checkReadme(changed, options), /missing alias summary int/);
+  await assert.rejects(checkReadme(changed, options), /missing namespace alias reference/);
 });
 
 test('README: error-shaped values are not accepted as built-in exceptions', async () => {
@@ -151,4 +174,18 @@ test('README: watchdog timeouts cannot satisfy expected Error annotations', asyn
   const example = 'randBool(() => { while (true) {} }); // => throws Error';
   const changed = document.replace('## Usage', '```javascript\n' + example + '\n```\n\n## Usage');
   await assert.rejects(checkReadme(changed, options), /timed out|ERR_SCRIPT_EXECUTION_TIMEOUT/);
+});
+
+test('README: rejects a browser download link for another package version', async () => {
+  const prefix = 'https://cdn.jsdelivr.net/npm/go-random@' + require('../../package.json').version + '/';
+  await assert.rejects(
+    checkReadme(
+      document.replace(
+        '[Readable bundle](' + prefix,
+        '[Readable bundle](https://cdn.jsdelivr.net/npm/go-random@0.0.0/'
+      ),
+      options
+    ),
+    /CDN.*version/
+  );
 });

@@ -21,6 +21,7 @@ test('randFloat: zero draw selects the lower bound and half draw selects the mid
     0
   );
 });
+
 test('randFloat: reversed bounds use the same interval', () => {
   assert.equal(
     R.randFloat(10, -10, null, () => 0.25),
@@ -90,6 +91,7 @@ test('randFloat: precision zero samples integer ticks', () => {
   const random = seeded(628);
   for (let i = 0; i < 100; i++) inRange(R.randFloat(-4.1, 7.1, 0, random), -4, 7, true);
 });
+
 test('randFloat: positive precision returns numeric grid members, not formatted strings', () => {
   const allowed = new Set([0.12, 0.13, 0.14]);
   const found = new Set(),
@@ -101,10 +103,12 @@ test('randFloat: positive precision returns numeric grid members, not formatted 
   }
   assert.deepEqual(found, allowed);
 });
+
 test('randFloat: rejects decimal-scaled endpoints outside the safe domain', () => {
   assert.throws(() => R.randFloat(1e20, 1e21, 2), RangeError);
   assert.throws(() => R.randFloat(-1, 1, 100), RangeError);
 });
+
 test('randFloat: high-precision tiny values retain every valid singleton', () => {
   for (let places = 0; places <= 100; places++) {
     for (const tick of [-29, -3, -1, 0, 1, 3, 29]) {

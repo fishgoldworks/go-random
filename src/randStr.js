@@ -24,14 +24,14 @@ var DEFAULT_TOKENS = DEFAULT_STRING_CHARS.split('');
  * @param {*} [length=8] A numerically coercible integer from `0` to `1,000,000`.
  * @param {string|Array<string>|null} [chars=DEFAULT_STRING_CHARS] The alphabet or string
  * tokens.
- * @param {function(): number} [random=Math.random] A non-cryptographic source returning a
+ * @param {function(): number} [random=Math.random] A source returning a
  * primitive finite number in `[0, 1)`.
  * @returns {string} The generated string, or `""` for zero length or no usable alphabet.
  * @throws {TypeError} For invalid numeric conversion, unsupported alphabets, non-string
  * tokens, malformed Unicode or invalid source types/results.
  * @throws {RangeError} For non-finite, negative, fractional or excessive lengths, invalid
  * draws or repeated rejected draws.
- * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randstrlength-chars-random
+ * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randstrlength-chars-random
  * @example
  * randStr();                                       // => 8 ASCII letters/digits
  * randStr(12);                                     // => 12 ASCII letters/digits
@@ -116,19 +116,19 @@ var randStr = function (length, chars, random) {
 /**
  * The default string length: `8` Unicode code points.
  * Changing this property does not change the library's defaults or limits.
- * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#default_string_length
+ * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#default_string_length
  */
 randStr.DEFAULT_STRING_LENGTH = DEFAULT_STRING_LENGTH;
 /**
  * The default string alphabet: the 62 ASCII digits and lowercase and uppercase letters.
  * Changing this property does not change the library's defaults or limits.
- * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#default_string_chars
+ * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#default_string_chars
  */
 randStr.DEFAULT_STRING_CHARS = DEFAULT_STRING_CHARS;
 /**
  * The maximum generated string length: `1,000,000` Unicode code points.
  * Changing this property does not change the library's defaults or limits.
- * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#max_string_length
+ * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#max_string_length
  */
 randStr.MAX_STRING_LENGTH = MAX_STRING_LENGTH;
 module.exports = randStr;

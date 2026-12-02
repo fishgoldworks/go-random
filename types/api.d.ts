@@ -1,5 +1,8 @@
+/** Defer collection inference so weights and contextual results cannot widen the input. */
+type NoInferCollection<T> = [T][T extends unknown ? 0 : never];
+
 /**
- * A non-cryptographic source returning a primitive finite number in `[0, 1)`.
+ * A source returning a primitive finite number in `[0, 1)`.
  * Called without arguments or a receiver. Bind methods that require `this` first.
  */
 export type RandomSource = (this: undefined) => number;
@@ -55,10 +58,13 @@ type PossibleIteratorItem<M> = unknown extends M
       ? unknown
       : never;
 
+/** Structural interfaces cannot distinguish native instances from ordinary records or sparse indexed objects. */
+type IteratorFallbackItem<C> = [Extract<keyof C, string | number>] extends [never] ? never : NonIterableItem<C>;
+
 /** Normal iterable/array-like/record dispatch after primitive strings and arrays. */
 type ProtocolItem<C> =
   C extends Iterable<infer T>
-    ? T
+    ? T | IteratorFallbackItem<C>
     : typeof Symbol.iterator extends keyof C
       ? PossibleIteratorItem<C[typeof Symbol.iterator]> | NonIterableItem<C>
       : NonIterableItem<C>;
@@ -74,9 +80,10 @@ type IntrinsicStringItem<C> = C extends Omit<String, typeof Symbol.iterator> ? s
  * The inferred value type selected from collection `C`.
  *
  * Follows runtime dispatch order: primitive strings, indexed arrays,
- * then intrinsic boxed text or iterable/array-like/record values. Optional
- * iterators include both possible paths. General arrays include `undefined` for
- * sparse slots; fixed tuples retain their declared slot types. Numeric enum
+ * then intrinsic boxed text or iterable/array-like/record values. Exposed indexed
+ * and record data retain fallback types when optional iterator capabilities are
+ * absent, including shapes that resemble native collections. General arrays
+ * include `undefined` for sparse slots; fixed tuples retain their declared slot types. Numeric enum
  * reverse mappings are included. Broad/open inputs conservatively yield `unknown`.
  * These types describe the exposed structural shape, not arbitrary hidden
  * properties, dishonest casts, or concurrent mutation of a collection.
@@ -124,12 +131,12 @@ export type WeightsFor<C> = C extends string | readonly unknown[] | Iterable<unk
  * A draw below `0.5` produces `false`; a draw of `0.5` or greater produces `true`. Each
  * call draws once from the source.
  *
- * @param [random=Math.random] A non-cryptographic source returning a primitive finite
+ * @param [random=Math.random] A source returning a primitive finite
  * number in `[0, 1)`.
  * @returns `true` for a draw of at least `0.5`; otherwise `false`.
  * @throws `TypeError` For a non-function source or a non-number source result.
  * @throws `RangeError` For a non-finite source result or a draw outside `[0, 1)`.
- * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randboolrandom
+ * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randboolrandom
  */
 export function randBool(random?: RandomSource): boolean;
 /**
@@ -150,7 +157,7 @@ export function randBool(random?: RandomSource): boolean;
  * types/results.
  * @throws `RangeError` For non-finite bounds, unsafe integer endpoints, an empty interval,
  * invalid draws or 128 consecutive rejected candidates.
- * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randintmin-max-random
+ * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randintmin-max-random
  */
 export function randInt(max?: NumericInput): number;
 /**
@@ -167,14 +174,14 @@ export function randInt(max?: NumericInput): number;
  *
  * @param [min=0] The numerically coercible inclusive lower bound.
  * @param [max=Number.MAX_SAFE_INTEGER] The numerically coercible inclusive upper bound.
- * @param [random=Math.random] A non-cryptographic source returning a primitive finite
+ * @param [random=Math.random] A source returning a primitive finite
  * number in `[0, 1)`.
  * @returns A randomly selected safe integer within the inclusive interval.
  * @throws `TypeError` For `NaN`, invalid numeric conversion or invalid source
  * types/results.
  * @throws `RangeError` For non-finite bounds, unsafe integer endpoints, an empty interval,
  * invalid draws or 128 consecutive rejected candidates.
- * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randintmin-max-random
+ * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randintmin-max-random
  */
 export function randInt(min: NumericInput, max: NumericInput, random?: RandomSource): number;
 /**
@@ -198,7 +205,7 @@ export function randInt(min: NumericInput, max: NumericInput, random?: RandomSou
  * @throws `TypeError` For invalid numeric conversion or invalid source types/results.
  * @throws `RangeError` For non-finite bounds, invalid precision, unsafe scaled bounds, no
  * fitting decimal step, invalid draws or repeated rejections.
- * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randfloatmin-max-decimalplaces-random
+ * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randfloatmin-max-decimalplaces-random
  */
 export function randFloat(max?: NumericInput): number;
 /**
@@ -220,14 +227,14 @@ export function randFloat(max?: NumericInput): number;
  * @param [max=Number.MAX_VALUE] The numerically coercible inclusive upper bound.
  * @param [decimalPlaces] A numerically coercible integer from `0` to `100`; omitted or
  * `null` disables decimal-step sampling.
- * @param [random=Math.random] A non-cryptographic source returning a primitive finite
+ * @param [random=Math.random] A source returning a primitive finite
  * number in `[0, 1)`.
  * @returns A finite number within the bounds, on a permitted decimal step when precision
  * is supplied.
  * @throws `TypeError` For invalid numeric conversion or invalid source types/results.
  * @throws `RangeError` For non-finite bounds, invalid precision, unsafe scaled bounds, no
  * fitting decimal step, invalid draws or repeated rejections.
- * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randfloatmin-max-decimalplaces-random
+ * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randfloatmin-max-decimalplaces-random
  */
 export function randFloat(
   min: NumericInput,
@@ -249,7 +256,7 @@ export function randFloat(
  * @throws `TypeError` For invalid dates or invalid source types/results; errors from date
  * conversion propagate.
  * @throws `RangeError` For invalid draws or repeated rejected integer candidates.
- * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randdatemin-max-random
+ * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randdatemin-max-random
  */
 export function randDate(max?: DateInput): Date;
 /**
@@ -263,13 +270,13 @@ export function randDate(max?: DateInput): Date;
  *
  * @param [min=0] The inclusive lower date/time bound.
  * @param [max=Date.now()] The inclusive upper date/time bound.
- * @param [random=Math.random] A non-cryptographic source returning a primitive finite
+ * @param [random=Math.random] A source returning a primitive finite
  * number in `[0, 1)`.
  * @returns A new valid `Date` within the inclusive timestamp interval.
  * @throws `TypeError` For invalid dates or invalid source types/results; errors from date
  * conversion propagate.
  * @throws `RangeError` For invalid draws or repeated rejected integer candidates.
- * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randdatemin-max-random
+ * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randdatemin-max-random
  */
 export function randDate(min: DateInput, max: DateInput, random?: RandomSource): Date;
 /**
@@ -287,52 +294,52 @@ export function randDate(min: DateInput, max: DateInput, random?: RandomSource):
  *
  * @param [length=8] A numerically coercible integer from `0` to `1,000,000`.
  * @param [chars=DEFAULT_STRING_CHARS] The alphabet or string tokens.
- * @param [random=Math.random] A non-cryptographic source returning a primitive finite
+ * @param [random=Math.random] A source returning a primitive finite
  * number in `[0, 1)`.
  * @returns The generated string, or `""` for zero length or no usable alphabet.
  * @throws `TypeError` For invalid numeric conversion, unsupported alphabets, non-string
  * tokens, malformed Unicode or invalid source types/results.
  * @throws `RangeError` For non-finite, negative, fractional or excessive lengths, invalid
  * draws or repeated rejected draws.
- * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randstrlength-chars-random
+ * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randstrlength-chars-random
  */
 export function randStr(length?: NumericInput, chars?: Alphabet, random?: RandomSource): string;
 export namespace randStr {
   /**
    * The default string length: `8` Unicode code points.
    * Changing an exported property does not change the library's defaults or limits.
-   * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#default_string_length
+   * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#default_string_length
    */
   const DEFAULT_STRING_LENGTH: number;
   /**
    * The default string alphabet: the 62 ASCII digits and lowercase and uppercase letters.
    * Changing an exported property does not change the library's defaults or limits.
-   * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#default_string_chars
+   * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#default_string_chars
    */
   const DEFAULT_STRING_CHARS: string;
   /**
    * The maximum generated string length: `1,000,000` Unicode code points.
    * Changing an exported property does not change the library's defaults or limits.
-   * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#max_string_length
+   * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#max_string_length
    */
   const MAX_STRING_LENGTH: number;
 }
 /**
  * The default string length: `8` Unicode code points.
  * Changing an exported property does not change the library's defaults or limits.
- * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#default_string_length
+ * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#default_string_length
  */
 export const DEFAULT_STRING_LENGTH: number;
 /**
  * The default string alphabet: the 62 ASCII digits and lowercase and uppercase letters.
  * Changing an exported property does not change the library's defaults or limits.
- * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#default_string_chars
+ * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#default_string_chars
  */
 export const DEFAULT_STRING_CHARS: string;
 /**
  * The maximum generated string length: `1,000,000` Unicode code points.
  * Changing an exported property does not change the library's defaults or limits.
- * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#max_string_length
+ * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#max_string_length
  */
 export const MAX_STRING_LENGTH: number;
 /**
@@ -340,7 +347,7 @@ export const MAX_STRING_LENGTH: number;
  *
  * Finite iterables are consumed. Arrays use indexed positions, including holes, without
  * reading their values; strings use Unicode code points. Records use `Object.keys()`
- * order, so the result is a position, not a property name. Maps yield entry pairs. Other
+ * order, so the result is a position, not a property name. A `Map` yields entry pairs. Other
  * supported inputs are materialised into arrays.
  *
  * Array weights must match the item count. Named weights apply only to ordinary records:
@@ -351,14 +358,14 @@ export const MAX_STRING_LENGTH: number;
  * @param collection An array, string, finite iterable, array-like object or ordinary
  * record.
  * @param ratios Positional weights; `undefined` or `null` means equal weighting.
- * @param [random=Math.random] A non-cryptographic source returning a primitive finite
+ * @param [random=Math.random] A source returning a primitive finite
  * number in `[0, 1)`.
  * @returns The selected zero-based position, or `-1` when nothing is selectable.
  * @throws `TypeError` For malformed Unicode, invalid weight containers, named weights on a
  * non-record, or invalid source types/results.
  * @throws `RangeError` For invalid array-like lengths, misaligned or extra weights,
  * invalid draws or repeated rejected draws.
- * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randindexcollection-ratios-random
+ * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randindexcollection-ratios-random
  */
 export function randIndex<C extends object>(
   collection: C,
@@ -370,7 +377,7 @@ export function randIndex<C extends object>(
  *
  * Finite iterables are consumed. Arrays use indexed positions, including holes, without
  * reading their values; strings use Unicode code points. Records use `Object.keys()`
- * order, so the result is a position, not a property name. Maps yield entry pairs. Other
+ * order, so the result is a position, not a property name. A `Map` yields entry pairs. Other
  * supported inputs are materialised into arrays.
  *
  * Array weights must match the item count. Named weights apply only to ordinary records:
@@ -381,18 +388,18 @@ export function randIndex<C extends object>(
  * @param [collection] An array, string, finite iterable, array-like object or ordinary
  * record.
  * @param [ratios] Positional or named weights; omitted or `null` means equal weighting.
- * @param [random=Math.random] A non-cryptographic source returning a primitive finite
+ * @param [random=Math.random] A source returning a primitive finite
  * number in `[0, 1)`.
  * @returns The selected zero-based position, or `-1` when nothing is selectable.
  * @throws `TypeError` For malformed Unicode, invalid weight containers, named weights on a
  * non-record, or invalid source types/results.
  * @throws `RangeError` For invalid array-like lengths, misaligned or extra weights,
  * invalid draws or repeated rejected draws.
- * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randindexcollection-ratios-random
+ * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randindexcollection-ratios-random
  */
 export function randIndex<C extends object>(
   collection: C,
-  ratios?: WeightsFor<NoInfer<C>>,
+  ratios?: WeightsFor<NoInferCollection<C>>,
   random?: RandomSource
 ): number;
 /**
@@ -400,7 +407,7 @@ export function randIndex<C extends object>(
  *
  * Finite iterables are consumed. Arrays use indexed positions, including holes, without
  * reading their values; strings use Unicode code points. Records use `Object.keys()`
- * order, so the result is a position, not a property name. Maps yield entry pairs. Other
+ * order, so the result is a position, not a property name. A `Map` yields entry pairs. Other
  * supported inputs are materialised into arrays.
  *
  * Array weights must match the item count. Named weights apply only to ordinary records:
@@ -411,18 +418,18 @@ export function randIndex<C extends object>(
  * @param [collection] An array, string, finite iterable, array-like object or ordinary
  * record.
  * @param [ratios] Positional or named weights; omitted or `null` means equal weighting.
- * @param [random=Math.random] A non-cryptographic source returning a primitive finite
+ * @param [random=Math.random] A source returning a primitive finite
  * number in `[0, 1)`.
  * @returns The selected zero-based position, or `-1` when nothing is selectable.
  * @throws `TypeError` For malformed Unicode, invalid weight containers, named weights on a
  * non-record, or invalid source types/results.
  * @throws `RangeError` For invalid array-like lengths, misaligned or extra weights,
  * invalid draws or repeated rejected draws.
- * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randindexcollection-ratios-random
+ * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randindexcollection-ratios-random
  */
 export function randIndex<C = undefined>(
   collection?: C,
-  ratios?: WeightsFor<NoInfer<C>>,
+  ratios?: WeightsFor<NoInferCollection<C>>,
   random?: RandomSource
 ): number;
 /**
@@ -430,7 +437,7 @@ export function randIndex<C = undefined>(
  *
  * Finite iterables are consumed. Ordinary arrays are not copied and only the selected
  * value is read; other supported collections are materialised into arrays. Strings yield
- * Unicode code points, Maps yield `[key, value]` pairs, and Sets yield values. Returned
+ * Unicode code points. By default, a `Map` yields `[key, value]` pairs, and a `Set` yields its values. Returned
  * objects retain their identity. The call does not write to the collection or weights.
  *
  * Array weights must match the item count. Named weights apply only to ordinary records:
@@ -441,27 +448,26 @@ export function randIndex<C = undefined>(
  * @param collection An array, string, finite iterable, array-like object or ordinary
  * record.
  * @param ratios Positional weights; `undefined` or `null` means equal weighting.
- * @param [random=Math.random] A non-cryptographic source returning a primitive finite
+ * @param [random=Math.random] A source returning a primitive finite
  * number in `[0, 1)`.
- * @returns The selected item, or `undefined` when nothing is selectable, a hole is
- * selected or the selected value is `undefined`.
+ * @returns The selected item, or `undefined` when nothing is selectable, the selected indexed position has no value or the selected value is `undefined`.
  * @throws `TypeError` For malformed Unicode, invalid weight containers, named weights on a
  * non-record, or invalid source types/results.
  * @throws `RangeError` For invalid array-like lengths, misaligned or extra weights,
  * invalid draws or repeated rejected draws.
- * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randpickcollection-ratios-random
+ * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randpickcollection-ratios-random
  */
 export function randPick<C extends object>(
   collection: C,
   ratios: readonly Weight[] | null | undefined,
   random?: RandomSource
-): CollectionItem<NoInfer<C>> | undefined;
+): CollectionItem<NoInferCollection<C>> | undefined;
 /**
  * Selects a random item from a collection, optionally using weights.
  *
  * Finite iterables are consumed. Ordinary arrays are not copied and only the selected
  * value is read; other supported collections are materialised into arrays. Strings yield
- * Unicode code points, Maps yield `[key, value]` pairs, and Sets yield values. Returned
+ * Unicode code points. By default, a `Map` yields `[key, value]` pairs, and a `Set` yields its values. Returned
  * objects retain their identity. The call does not write to the collection or weights.
  *
  * Array weights must match the item count. Named weights apply only to ordinary records:
@@ -472,27 +478,26 @@ export function randPick<C extends object>(
  * @param [collection] An array, string, finite iterable, array-like object or ordinary
  * record.
  * @param [ratios] Positional or named weights; omitted or `null` means equal weighting.
- * @param [random=Math.random] A non-cryptographic source returning a primitive finite
+ * @param [random=Math.random] A source returning a primitive finite
  * number in `[0, 1)`.
- * @returns The selected item, or `undefined` when nothing is selectable, a hole is
- * selected or the selected value is `undefined`.
+ * @returns The selected item, or `undefined` when nothing is selectable, the selected indexed position has no value or the selected value is `undefined`.
  * @throws `TypeError` For malformed Unicode, invalid weight containers, named weights on a
  * non-record, or invalid source types/results.
  * @throws `RangeError` For invalid array-like lengths, misaligned or extra weights,
  * invalid draws or repeated rejected draws.
- * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randpickcollection-ratios-random
+ * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randpickcollection-ratios-random
  */
 export function randPick<C extends object>(
   collection: C,
-  ratios?: WeightsFor<NoInfer<C>>,
+  ratios?: WeightsFor<NoInferCollection<C>>,
   random?: RandomSource
-): CollectionItem<NoInfer<C>> | undefined;
+): CollectionItem<NoInferCollection<C>> | undefined;
 /**
  * Selects a random item from a collection, optionally using weights.
  *
  * Finite iterables are consumed. Ordinary arrays are not copied and only the selected
  * value is read; other supported collections are materialised into arrays. Strings yield
- * Unicode code points, Maps yield `[key, value]` pairs, and Sets yield values. Returned
+ * Unicode code points. By default, a `Map` yields `[key, value]` pairs, and a `Set` yields its values. Returned
  * objects retain their identity. The call does not write to the collection or weights.
  *
  * Array weights must match the item count. Named weights apply only to ordinary records:
@@ -503,21 +508,20 @@ export function randPick<C extends object>(
  * @param [collection] An array, string, finite iterable, array-like object or ordinary
  * record.
  * @param [ratios] Positional or named weights; omitted or `null` means equal weighting.
- * @param [random=Math.random] A non-cryptographic source returning a primitive finite
+ * @param [random=Math.random] A source returning a primitive finite
  * number in `[0, 1)`.
- * @returns The selected item, or `undefined` when nothing is selectable, a hole is
- * selected or the selected value is `undefined`.
+ * @returns The selected item, or `undefined` when nothing is selectable, the selected indexed position has no value or the selected value is `undefined`.
  * @throws `TypeError` For malformed Unicode, invalid weight containers, named weights on a
  * non-record, or invalid source types/results.
  * @throws `RangeError` For invalid array-like lengths, misaligned or extra weights,
  * invalid draws or repeated rejected draws.
- * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randpickcollection-ratios-random
+ * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randpickcollection-ratios-random
  */
 export function randPick<C = undefined>(
   collection?: C,
-  ratios?: WeightsFor<NoInfer<C>>,
+  ratios?: WeightsFor<NoInferCollection<C>>,
   random?: RandomSource
-): CollectionItem<NoInfer<C>> | undefined;
+): CollectionItem<NoInferCollection<C>> | undefined;
 /**
  * Creates a reusable function that selects random items from a shallow snapshot of a
  * collection and its weights.
@@ -534,21 +538,21 @@ export function randPick<C = undefined>(
  * @param collection An array, string, finite iterable, array-like object or ordinary
  * record.
  * @param ratios Positional weights; `undefined` or `null` means equal weighting.
- * @param [random=Math.random] A non-cryptographic source returning a primitive finite
+ * @param [random=Math.random] A source returning a primitive finite
  * number in `[0, 1)`.
  * @returns A zero-argument picker. Calling it returns a selected item, or `undefined` when
- * nothing is selectable or a hole is selected.
+ * nothing is selectable or an indexed position has no value.
  * @throws `TypeError` At construction for invalid source types, malformed Unicode or
  * invalid weights; later draws reject non-number source results.
  * @throws `RangeError` At construction for invalid array-like lengths, misaligned or extra
  * weights; later draws can reject invalid source values or repeated rejected candidates.
- * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#createpickercollection-ratios-random
+ * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#createpickercollection-ratios-random
  */
 export function createPicker<C extends object>(
   collection: C,
   ratios: readonly Weight[] | null | undefined,
   random?: RandomSource
-): () => CollectionItem<NoInfer<C>> | undefined;
+): () => CollectionItem<NoInferCollection<C>> | undefined;
 /**
  * Creates a reusable function that selects random items from a shallow snapshot of a
  * collection and its weights.
@@ -565,21 +569,21 @@ export function createPicker<C extends object>(
  * @param [collection] An array, string, finite iterable, array-like object or ordinary
  * record.
  * @param [ratios] Positional or named weights; omitted or `null` means equal weighting.
- * @param [random=Math.random] A non-cryptographic source returning a primitive finite
+ * @param [random=Math.random] A source returning a primitive finite
  * number in `[0, 1)`.
  * @returns A zero-argument picker. Calling it returns a selected item, or `undefined` when
- * nothing is selectable or a hole is selected.
+ * nothing is selectable or an indexed position has no value.
  * @throws `TypeError` At construction for invalid source types, malformed Unicode or
  * invalid weights; later draws reject non-number source results.
  * @throws `RangeError` At construction for invalid array-like lengths, misaligned or extra
  * weights; later draws can reject invalid source values or repeated rejected candidates.
- * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#createpickercollection-ratios-random
+ * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#createpickercollection-ratios-random
  */
 export function createPicker<C extends object>(
   collection: C,
-  ratios?: WeightsFor<NoInfer<C>>,
+  ratios?: WeightsFor<NoInferCollection<C>>,
   random?: RandomSource
-): () => CollectionItem<NoInfer<C>> | undefined;
+): () => CollectionItem<NoInferCollection<C>> | undefined;
 /**
  * Creates a reusable function that selects random items from a shallow snapshot of a
  * collection and its weights.
@@ -596,27 +600,27 @@ export function createPicker<C extends object>(
  * @param [collection] An array, string, finite iterable, array-like object or ordinary
  * record.
  * @param [ratios] Positional or named weights; omitted or `null` means equal weighting.
- * @param [random=Math.random] A non-cryptographic source returning a primitive finite
+ * @param [random=Math.random] A source returning a primitive finite
  * number in `[0, 1)`.
  * @returns A zero-argument picker. Calling it returns a selected item, or `undefined` when
- * nothing is selectable or a hole is selected.
+ * nothing is selectable or an indexed position has no value.
  * @throws `TypeError` At construction for invalid source types, malformed Unicode or
  * invalid weights; later draws reject non-number source results.
  * @throws `RangeError` At construction for invalid array-like lengths, misaligned or extra
  * weights; later draws can reject invalid source values or repeated rejected candidates.
- * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#createpickercollection-ratios-random
+ * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#createpickercollection-ratios-random
  */
 export function createPicker<C = undefined>(
   collection?: C,
-  ratios?: WeightsFor<NoInfer<C>>,
+  ratios?: WeightsFor<NoInferCollection<C>>,
   random?: RandomSource
-): () => CollectionItem<NoInfer<C>> | undefined;
+): () => CollectionItem<NoInferCollection<C>> | undefined;
 /**
  * Creates a new array containing a collection's entries in random order.
  *
  * Finite iterables are consumed. The call does not write to the input collection, and item
  * objects retain their identities. Each input position appears once, including duplicates;
- * sparse slots become `undefined` entries. Strings use Unicode code points and Maps yield
+ * indexed reads include inherited values; missing positions become `undefined` entries. Strings use Unicode code points and a `Map` yields
  * entry pairs. Unsupported inputs produce `[]`.
  *
  * Fisher–Yates shuffling takes expected O(n) time and O(n) output storage. Use
@@ -624,7 +628,7 @@ export function createPicker<C = undefined>(
  *
  * @param [collection] An array, string, finite iterable, array-like object or ordinary
  * record.
- * @param [random=Math.random] A non-cryptographic source returning a primitive finite
+ * @param [random=Math.random] A source returning a primitive finite
  * number in `[0, 1)`.
  * @returns A new dense array of shuffled entries, including for empty and singleton
  * inputs.
@@ -632,15 +636,18 @@ export function createPicker<C = undefined>(
  * types/results.
  * @throws `RangeError` For invalid array-like lengths, invalid draws or repeated rejected
  * candidates.
- * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randshufflecollection-random
+ * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randshufflecollection-random
  */
-export function randShuffle<C extends object>(collection: C, random?: RandomSource): CollectionItem<NoInfer<C>>[];
+export function randShuffle<C extends object>(
+  collection: C,
+  random?: RandomSource
+): CollectionItem<NoInferCollection<C>>[];
 /**
  * Creates a new array containing a collection's entries in random order.
  *
  * Finite iterables are consumed. The call does not write to the input collection, and item
  * objects retain their identities. Each input position appears once, including duplicates;
- * sparse slots become `undefined` entries. Strings use Unicode code points and Maps yield
+ * indexed reads include inherited values; missing positions become `undefined` entries. Strings use Unicode code points and a `Map` yields
  * entry pairs. Unsupported inputs produce `[]`.
  *
  * Fisher–Yates shuffling takes expected O(n) time and O(n) output storage. Use
@@ -648,7 +655,7 @@ export function randShuffle<C extends object>(collection: C, random?: RandomSour
  *
  * @param [collection] An array, string, finite iterable, array-like object or ordinary
  * record.
- * @param [random=Math.random] A non-cryptographic source returning a primitive finite
+ * @param [random=Math.random] A source returning a primitive finite
  * number in `[0, 1)`.
  * @returns A new dense array of shuffled entries, including for empty and singleton
  * inputs.
@@ -656,9 +663,12 @@ export function randShuffle<C extends object>(collection: C, random?: RandomSour
  * types/results.
  * @throws `RangeError` For invalid array-like lengths, invalid draws or repeated rejected
  * candidates.
- * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randshufflecollection-random
+ * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randshufflecollection-random
  */
-export function randShuffle<C = undefined>(collection?: C, random?: RandomSource): CollectionItem<NoInfer<C>>[];
+export function randShuffle<C = undefined>(
+  collection?: C,
+  random?: RandomSource
+): CollectionItem<NoInferCollection<C>>[];
 /**
  * Shuffles a writable array in place and returns the same array.
  *
@@ -667,16 +677,16 @@ export function randShuffle<C = undefined>(collection?: C, random?: RandomSource
  * frozen arrays are not accepted.
  *
  * Fisher–Yates shuffling takes expected O(n) time and O(1) extra storage. The array
- * iterator is not used. Sparse slots act as `undefined`; swaps may materialise holes.
+ * iterator is not used. Indexed reads include inherited values; missing positions act as `undefined`; swaps may materialise holes.
  *
  * @param items A writable, non-frozen array.
- * @param [random=Math.random] A non-cryptographic source returning a primitive finite
+ * @param [random=Math.random] A source returning a primitive finite
  * number in `[0, 1)`.
  * @returns The supplied array reference after shuffling.
  * @throws `TypeError` For non-arrays, frozen arrays, failed writes or invalid source
  * types/results.
  * @throws `RangeError` For invalid draws or repeated rejected candidates.
- * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randshuffleinplaceitems-random
+ * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randshuffleinplaceitems-random
  */
 export function randShuffleInPlace<T>(items: T[], random?: RandomSource): (T | undefined)[];
 /**
@@ -695,16 +705,20 @@ export function randShuffleInPlace<T>(items: T[], random?: RandomSource): (T | u
  * @param collection An array, string, finite iterable, array-like object or ordinary
  * record.
  * @param count The required number of positions, from zero to the item count.
- * @param [random=Math.random] A non-cryptographic source returning a primitive finite
+ * @param [random=Math.random] A source returning a primitive finite
  * number in `[0, 1)`.
  * @returns A new dense array of exactly `count` selected entries.
  * @throws `TypeError` For a non-number count, malformed collection access/Unicode or
  * invalid source types/results.
  * @throws `RangeError` For a non-finite, fractional, negative or excessive count, invalid
  * array-like lengths, invalid draws or repeated rejections.
- * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randsamplecollection-count-random
+ * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randsamplecollection-count-random
  */
-export function randSample<C>(collection: C, count: number, random?: RandomSource): CollectionItem<NoInfer<C>>[];
+export function randSample<C>(
+  collection: C,
+  count: number,
+  random?: RandomSource
+): CollectionItem<NoInferCollection<C>>[];
 /**
  * Generates a random boolean with the supplied probability of `true`.
  *
@@ -714,20 +728,20 @@ export function randSample<C>(collection: C, count: number, random?: RandomSourc
  * compare one draw with the threshold.
  *
  * @param probability The required probability in `[0, 1]`.
- * @param [random=Math.random] A non-cryptographic source returning a primitive finite
+ * @param [random=Math.random] A source returning a primitive finite
  * number in `[0, 1)`.
  * @returns `true` for probability `1` or a draw below `probability`; otherwise `false`.
  * @throws `TypeError` For a non-number probability or invalid source types/results.
  * @throws `RangeError` For a probability outside `[0, 1]`, `NaN`, infinities or invalid
  * source draws.
- * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randchanceprobability-random
+ * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randchanceprobability-random
  */
 export function randChance(probability: number, random?: RandomSource): boolean;
 
 /**
  * Sampling methods that share the source captured by `createRandom()`.
  * Methods have no per-call source parameter.
- * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#createrandomrandom
+ * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#createrandomrandom
  */
 export interface Random {
   /**
@@ -753,7 +767,7 @@ export interface Random {
    * types/results.
    * @throws `RangeError` For non-finite bounds, unsafe integer endpoints, an empty interval,
    * invalid draws or 128 consecutive rejected candidates.
-   * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randintmin-max-random
+   * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randintmin-max-random
    */
   int: Random['randInt'];
   /**
@@ -784,7 +798,7 @@ export interface Random {
    * @throws `TypeError` For invalid numeric conversion or invalid source types/results.
    * @throws `RangeError` For non-finite bounds, invalid precision, unsafe scaled bounds, no
    * fitting decimal step, invalid draws or repeated rejections.
-   * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randfloatmin-max-decimalplaces-random
+   * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randfloatmin-max-decimalplaces-random
    */
   float: Random['randFloat'];
   /**
@@ -800,7 +814,7 @@ export interface Random {
    * @returns `true` for a draw of at least `0.5`; otherwise `false`.
    * @throws `TypeError` For a non-function source or a non-number source result.
    * @throws `RangeError` For a non-finite source result or a draw outside `[0, 1)`.
-   * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randboolrandom
+   * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randboolrandom
    */
   bool: Random['randBool'];
   /**
@@ -827,7 +841,7 @@ export interface Random {
    * tokens, malformed Unicode or invalid source types/results.
    * @throws `RangeError` For non-finite, negative, fractional or excessive lengths, invalid
    * draws or repeated rejected draws.
-   * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randstrlength-chars-random
+   * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randstrlength-chars-random
    */
   string: Random['randStr'];
   /**
@@ -849,7 +863,7 @@ export interface Random {
    * @throws `TypeError` For invalid dates or invalid source types/results; errors from date
    * conversion propagate.
    * @throws `RangeError` For invalid draws or repeated rejected integer candidates.
-   * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randdatemin-max-random
+   * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randdatemin-max-random
    */
   date: Random['randDate'];
   /**
@@ -861,7 +875,7 @@ export interface Random {
    *
    * Finite iterables are consumed. Arrays use indexed positions, including holes, without
    * reading their values; strings use Unicode code points. Records use `Object.keys()`
-   * order, so the result is a position, not a property name. Maps yield entry pairs. Other
+   * order, so the result is a position, not a property name. A `Map` yields entry pairs. Other
    * supported inputs are materialised into arrays.
    *
    * Array weights must match the item count. Named weights apply only to ordinary records:
@@ -877,7 +891,7 @@ export interface Random {
    * non-record, or invalid source types/results.
    * @throws `RangeError` For invalid array-like lengths, misaligned or extra weights,
    * invalid draws or repeated rejected draws.
-   * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randindexcollection-ratios-random
+   * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randindexcollection-ratios-random
    */
   index: Random['randIndex'];
   /**
@@ -889,7 +903,7 @@ export interface Random {
    *
    * Finite iterables are consumed. Ordinary arrays are not copied and only the selected
    * value is read; other supported collections are materialised into arrays. Strings yield
-   * Unicode code points, Maps yield `[key, value]` pairs, and Sets yield values. Returned
+   * Unicode code points. By default, a `Map` yields `[key, value]` pairs, and a `Set` yields its values. Returned
    * objects retain their identity. The call does not write to the collection or weights.
    *
    * Array weights must match the item count. Named weights apply only to ordinary records:
@@ -900,13 +914,12 @@ export interface Random {
    * @param [collection] An array, string, finite iterable, array-like object or ordinary
    * record.
    * @param [ratios] Positional or named weights; omitted or `null` means equal weighting.
-   * @returns The selected item, or `undefined` when nothing is selectable, a hole is
-   * selected or the selected value is `undefined`.
+   * @returns The selected item, or `undefined` when nothing is selectable, the selected indexed position has no value or the selected value is `undefined`.
    * @throws `TypeError` For malformed Unicode, invalid weight containers, named weights on a
    * non-record, or invalid source types/results.
    * @throws `RangeError` For invalid array-like lengths, misaligned or extra weights,
    * invalid draws or repeated rejected draws.
-   * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randpickcollection-ratios-random
+   * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randpickcollection-ratios-random
    */
   pick: Random['randPick'];
   /**
@@ -926,7 +939,7 @@ export interface Random {
    * @throws `TypeError` For a non-number probability or invalid source types/results.
    * @throws `RangeError` For a probability outside `[0, 1]`, `NaN`, infinities or invalid
    * source draws.
-   * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randchanceprobability-random
+   * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randchanceprobability-random
    */
   chance: Random['randChance'];
   /**
@@ -938,7 +951,7 @@ export interface Random {
    *
    * Finite iterables are consumed. The call does not write to the input collection, and item
    * objects retain their identities. Each input position appears once, including duplicates;
-   * sparse slots become `undefined` entries. Strings use Unicode code points and Maps yield
+   * indexed reads include inherited values; missing positions become `undefined` entries. Strings use Unicode code points and a `Map` yields
    * entry pairs. Unsupported inputs produce `[]`.
    *
    * Fisher–Yates shuffling takes expected O(n) time and O(n) output storage. Use
@@ -952,7 +965,7 @@ export interface Random {
    * types/results.
    * @throws `RangeError` For invalid array-like lengths, invalid draws or repeated rejected
    * candidates.
-   * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randshufflecollection-random
+   * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randshufflecollection-random
    */
   shuffle: Random['randShuffle'];
   /**
@@ -967,14 +980,14 @@ export interface Random {
    * frozen arrays are not accepted.
    *
    * Fisher–Yates shuffling takes expected O(n) time and O(1) extra storage. The array
-   * iterator is not used. Sparse slots act as `undefined`; swaps may materialise holes.
+   * iterator is not used. Indexed reads include inherited values; missing positions act as `undefined`; swaps may materialise holes.
    *
    * @param items A writable, non-frozen array.
    * @returns The supplied array reference after shuffling.
    * @throws `TypeError` For non-arrays, frozen arrays, failed writes or invalid source
    * types/results.
    * @throws `RangeError` For invalid draws or repeated rejected candidates.
-   * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randshuffleinplaceitems-random
+   * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randshuffleinplaceitems-random
    */
   shuffleInPlace: Random['randShuffleInPlace'];
   /**
@@ -1002,7 +1015,7 @@ export interface Random {
    * invalid source types/results.
    * @throws `RangeError` For a non-finite, fractional, negative or excessive count, invalid
    * array-like lengths, invalid draws or repeated rejections.
-   * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randsamplecollection-count-random
+   * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randsamplecollection-count-random
    */
   sample: Random['randSample'];
   /**
@@ -1016,7 +1029,7 @@ export interface Random {
    * @returns `true` for a draw of at least `0.5`; otherwise `false`.
    * @throws `TypeError` For a non-function source or a non-number source result.
    * @throws `RangeError` For a non-finite source result or a draw outside `[0, 1)`.
-   * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randboolrandom
+   * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randboolrandom
    */
   randBool(): boolean;
   /**
@@ -1039,7 +1052,7 @@ export interface Random {
    * types/results.
    * @throws `RangeError` For non-finite bounds, unsafe integer endpoints, an empty interval,
    * invalid draws or 128 consecutive rejected candidates.
-   * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randintmin-max-random
+   * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randintmin-max-random
    */
   randInt(max?: NumericInput): number;
   /**
@@ -1063,7 +1076,7 @@ export interface Random {
    * types/results.
    * @throws `RangeError` For non-finite bounds, unsafe integer endpoints, an empty interval,
    * invalid draws or 128 consecutive rejected candidates.
-   * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randintmin-max-random
+   * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randintmin-max-random
    */
   randInt(min: NumericInput, max: NumericInput): number;
   /**
@@ -1089,7 +1102,7 @@ export interface Random {
    * @throws `TypeError` For invalid numeric conversion or invalid source types/results.
    * @throws `RangeError` For non-finite bounds, invalid precision, unsafe scaled bounds, no
    * fitting decimal step, invalid draws or repeated rejections.
-   * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randfloatmin-max-decimalplaces-random
+   * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randfloatmin-max-decimalplaces-random
    */
   randFloat(max?: NumericInput): number;
   /**
@@ -1118,7 +1131,7 @@ export interface Random {
    * @throws `TypeError` For invalid numeric conversion or invalid source types/results.
    * @throws `RangeError` For non-finite bounds, invalid precision, unsafe scaled bounds, no
    * fitting decimal step, invalid draws or repeated rejections.
-   * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randfloatmin-max-decimalplaces-random
+   * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randfloatmin-max-decimalplaces-random
    */
   randFloat(min: NumericInput, max: NumericInput, decimalPlaces?: NumericInput): number;
   /**
@@ -1137,7 +1150,7 @@ export interface Random {
    * @throws `TypeError` For invalid dates or invalid source types/results; errors from date
    * conversion propagate.
    * @throws `RangeError` For invalid draws or repeated rejected integer candidates.
-   * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randdatemin-max-random
+   * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randdatemin-max-random
    */
   randDate(max?: DateInput): Date;
   /**
@@ -1157,7 +1170,7 @@ export interface Random {
    * @throws `TypeError` For invalid dates or invalid source types/results; errors from date
    * conversion propagate.
    * @throws `RangeError` For invalid draws or repeated rejected integer candidates.
-   * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randdatemin-max-random
+   * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randdatemin-max-random
    */
   randDate(min: DateInput, max: DateInput): Date;
   /**
@@ -1182,7 +1195,7 @@ export interface Random {
    * tokens, malformed Unicode or invalid source types/results.
    * @throws `RangeError` For non-finite, negative, fractional or excessive lengths, invalid
    * draws or repeated rejected draws.
-   * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randstrlength-chars-random
+   * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randstrlength-chars-random
    */
   randStr(length?: NumericInput, chars?: Alphabet): string;
   /**
@@ -1192,7 +1205,7 @@ export interface Random {
    *
    * Finite iterables are consumed. Arrays use indexed positions, including holes, without
    * reading their values; strings use Unicode code points. Records use `Object.keys()`
-   * order, so the result is a position, not a property name. Maps yield entry pairs. Other
+   * order, so the result is a position, not a property name. A `Map` yields entry pairs. Other
    * supported inputs are materialised into arrays.
    *
    * Array weights must match the item count. Named weights apply only to ordinary records:
@@ -1208,7 +1221,7 @@ export interface Random {
    * non-record, or invalid source types/results.
    * @throws `RangeError` For invalid array-like lengths, misaligned or extra weights,
    * invalid draws or repeated rejected draws.
-   * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randindexcollection-ratios-random
+   * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randindexcollection-ratios-random
    */
   randIndex<C extends object>(collection: C, ratios: readonly Weight[] | null | undefined): number;
   /**
@@ -1218,7 +1231,7 @@ export interface Random {
    *
    * Finite iterables are consumed. Arrays use indexed positions, including holes, without
    * reading their values; strings use Unicode code points. Records use `Object.keys()`
-   * order, so the result is a position, not a property name. Maps yield entry pairs. Other
+   * order, so the result is a position, not a property name. A `Map` yields entry pairs. Other
    * supported inputs are materialised into arrays.
    *
    * Array weights must match the item count. Named weights apply only to ordinary records:
@@ -1234,9 +1247,9 @@ export interface Random {
    * non-record, or invalid source types/results.
    * @throws `RangeError` For invalid array-like lengths, misaligned or extra weights,
    * invalid draws or repeated rejected draws.
-   * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randindexcollection-ratios-random
+   * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randindexcollection-ratios-random
    */
-  randIndex<C extends object>(collection: C, ratios?: WeightsFor<NoInfer<C>>): number;
+  randIndex<C extends object>(collection: C, ratios?: WeightsFor<NoInferCollection<C>>): number;
   /**
    * Selects a random zero-based position in a collection, optionally using weights.
    *
@@ -1244,7 +1257,7 @@ export interface Random {
    *
    * Finite iterables are consumed. Arrays use indexed positions, including holes, without
    * reading their values; strings use Unicode code points. Records use `Object.keys()`
-   * order, so the result is a position, not a property name. Maps yield entry pairs. Other
+   * order, so the result is a position, not a property name. A `Map` yields entry pairs. Other
    * supported inputs are materialised into arrays.
    *
    * Array weights must match the item count. Named weights apply only to ordinary records:
@@ -1260,9 +1273,9 @@ export interface Random {
    * non-record, or invalid source types/results.
    * @throws `RangeError` For invalid array-like lengths, misaligned or extra weights,
    * invalid draws or repeated rejected draws.
-   * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randindexcollection-ratios-random
+   * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randindexcollection-ratios-random
    */
-  randIndex<C = undefined>(collection?: C, ratios?: WeightsFor<NoInfer<C>>): number;
+  randIndex<C = undefined>(collection?: C, ratios?: WeightsFor<NoInferCollection<C>>): number;
   /**
    * Selects a random item from a collection, optionally using weights.
    *
@@ -1270,7 +1283,7 @@ export interface Random {
    *
    * Finite iterables are consumed. Ordinary arrays are not copied and only the selected
    * value is read; other supported collections are materialised into arrays. Strings yield
-   * Unicode code points, Maps yield `[key, value]` pairs, and Sets yield values. Returned
+   * Unicode code points. By default, a `Map` yields `[key, value]` pairs, and a `Set` yields its values. Returned
    * objects retain their identity. The call does not write to the collection or weights.
    *
    * Array weights must match the item count. Named weights apply only to ordinary records:
@@ -1281,18 +1294,17 @@ export interface Random {
    * @param collection An array, string, finite iterable, array-like object or ordinary
    * record.
    * @param ratios Positional weights; `undefined` or `null` means equal weighting.
-   * @returns The selected item, or `undefined` when nothing is selectable, a hole is
-   * selected or the selected value is `undefined`.
+   * @returns The selected item, or `undefined` when nothing is selectable, the selected indexed position has no value or the selected value is `undefined`.
    * @throws `TypeError` For malformed Unicode, invalid weight containers, named weights on a
    * non-record, or invalid source types/results.
    * @throws `RangeError` For invalid array-like lengths, misaligned or extra weights,
    * invalid draws or repeated rejected draws.
-   * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randpickcollection-ratios-random
+   * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randpickcollection-ratios-random
    */
   randPick<C extends object>(
     collection: C,
     ratios: readonly Weight[] | null | undefined
-  ): CollectionItem<NoInfer<C>> | undefined;
+  ): CollectionItem<NoInferCollection<C>> | undefined;
   /**
    * Selects a random item from a collection, optionally using weights.
    *
@@ -1300,7 +1312,7 @@ export interface Random {
    *
    * Finite iterables are consumed. Ordinary arrays are not copied and only the selected
    * value is read; other supported collections are materialised into arrays. Strings yield
-   * Unicode code points, Maps yield `[key, value]` pairs, and Sets yield values. Returned
+   * Unicode code points. By default, a `Map` yields `[key, value]` pairs, and a `Set` yields its values. Returned
    * objects retain their identity. The call does not write to the collection or weights.
    *
    * Array weights must match the item count. Named weights apply only to ordinary records:
@@ -1311,15 +1323,17 @@ export interface Random {
    * @param [collection] An array, string, finite iterable, array-like object or ordinary
    * record.
    * @param [ratios] Positional or named weights; omitted or `null` means equal weighting.
-   * @returns The selected item, or `undefined` when nothing is selectable, a hole is
-   * selected or the selected value is `undefined`.
+   * @returns The selected item, or `undefined` when nothing is selectable, the selected indexed position has no value or the selected value is `undefined`.
    * @throws `TypeError` For malformed Unicode, invalid weight containers, named weights on a
    * non-record, or invalid source types/results.
    * @throws `RangeError` For invalid array-like lengths, misaligned or extra weights,
    * invalid draws or repeated rejected draws.
-   * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randpickcollection-ratios-random
+   * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randpickcollection-ratios-random
    */
-  randPick<C extends object>(collection: C, ratios?: WeightsFor<NoInfer<C>>): CollectionItem<NoInfer<C>> | undefined;
+  randPick<C extends object>(
+    collection: C,
+    ratios?: WeightsFor<NoInferCollection<C>>
+  ): CollectionItem<NoInferCollection<C>> | undefined;
   /**
    * Selects a random item from a collection, optionally using weights.
    *
@@ -1327,7 +1341,7 @@ export interface Random {
    *
    * Finite iterables are consumed. Ordinary arrays are not copied and only the selected
    * value is read; other supported collections are materialised into arrays. Strings yield
-   * Unicode code points, Maps yield `[key, value]` pairs, and Sets yield values. Returned
+   * Unicode code points. By default, a `Map` yields `[key, value]` pairs, and a `Set` yields its values. Returned
    * objects retain their identity. The call does not write to the collection or weights.
    *
    * Array weights must match the item count. Named weights apply only to ordinary records:
@@ -1338,15 +1352,17 @@ export interface Random {
    * @param [collection] An array, string, finite iterable, array-like object or ordinary
    * record.
    * @param [ratios] Positional or named weights; omitted or `null` means equal weighting.
-   * @returns The selected item, or `undefined` when nothing is selectable, a hole is
-   * selected or the selected value is `undefined`.
+   * @returns The selected item, or `undefined` when nothing is selectable, the selected indexed position has no value or the selected value is `undefined`.
    * @throws `TypeError` For malformed Unicode, invalid weight containers, named weights on a
    * non-record, or invalid source types/results.
    * @throws `RangeError` For invalid array-like lengths, misaligned or extra weights,
    * invalid draws or repeated rejected draws.
-   * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randpickcollection-ratios-random
+   * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randpickcollection-ratios-random
    */
-  randPick<C = undefined>(collection?: C, ratios?: WeightsFor<NoInfer<C>>): CollectionItem<NoInfer<C>> | undefined;
+  randPick<C = undefined>(
+    collection?: C,
+    ratios?: WeightsFor<NoInferCollection<C>>
+  ): CollectionItem<NoInferCollection<C>> | undefined;
   /**
    * Creates a reusable function that selects random items from a shallow snapshot of a
    * collection and its weights.
@@ -1366,17 +1382,17 @@ export interface Random {
    * record.
    * @param ratios Positional weights; `undefined` or `null` means equal weighting.
    * @returns A zero-argument picker. Calling it returns a selected item, or `undefined` when
-   * nothing is selectable or a hole is selected.
+   * nothing is selectable or an indexed position has no value.
    * @throws `TypeError` At construction for invalid source types, malformed Unicode or
    * invalid weights; later draws reject non-number source results.
    * @throws `RangeError` At construction for invalid array-like lengths, misaligned or extra
    * weights; later draws can reject invalid source values or repeated rejected candidates.
-   * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#createpickercollection-ratios-random
+   * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#createpickercollection-ratios-random
    */
   createPicker<C extends object>(
     collection: C,
     ratios: readonly Weight[] | null | undefined
-  ): () => CollectionItem<NoInfer<C>> | undefined;
+  ): () => CollectionItem<NoInferCollection<C>> | undefined;
   /**
    * Creates a reusable function that selects random items from a shallow snapshot of a
    * collection and its weights.
@@ -1396,17 +1412,17 @@ export interface Random {
    * record.
    * @param [ratios] Positional or named weights; omitted or `null` means equal weighting.
    * @returns A zero-argument picker. Calling it returns a selected item, or `undefined` when
-   * nothing is selectable or a hole is selected.
+   * nothing is selectable or an indexed position has no value.
    * @throws `TypeError` At construction for invalid source types, malformed Unicode or
    * invalid weights; later draws reject non-number source results.
    * @throws `RangeError` At construction for invalid array-like lengths, misaligned or extra
    * weights; later draws can reject invalid source values or repeated rejected candidates.
-   * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#createpickercollection-ratios-random
+   * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#createpickercollection-ratios-random
    */
   createPicker<C extends object>(
     collection: C,
-    ratios?: WeightsFor<NoInfer<C>>
-  ): () => CollectionItem<NoInfer<C>> | undefined;
+    ratios?: WeightsFor<NoInferCollection<C>>
+  ): () => CollectionItem<NoInferCollection<C>> | undefined;
   /**
    * Creates a reusable function that selects random items from a shallow snapshot of a
    * collection and its weights.
@@ -1426,17 +1442,17 @@ export interface Random {
    * record.
    * @param [ratios] Positional or named weights; omitted or `null` means equal weighting.
    * @returns A zero-argument picker. Calling it returns a selected item, or `undefined` when
-   * nothing is selectable or a hole is selected.
+   * nothing is selectable or an indexed position has no value.
    * @throws `TypeError` At construction for invalid source types, malformed Unicode or
    * invalid weights; later draws reject non-number source results.
    * @throws `RangeError` At construction for invalid array-like lengths, misaligned or extra
    * weights; later draws can reject invalid source values or repeated rejected candidates.
-   * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#createpickercollection-ratios-random
+   * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#createpickercollection-ratios-random
    */
   createPicker<C = undefined>(
     collection?: C,
-    ratios?: WeightsFor<NoInfer<C>>
-  ): () => CollectionItem<NoInfer<C>> | undefined;
+    ratios?: WeightsFor<NoInferCollection<C>>
+  ): () => CollectionItem<NoInferCollection<C>> | undefined;
   /**
    * Creates a new array containing a collection's entries in random order.
    *
@@ -1444,7 +1460,7 @@ export interface Random {
    *
    * Finite iterables are consumed. The call does not write to the input collection, and item
    * objects retain their identities. Each input position appears once, including duplicates;
-   * sparse slots become `undefined` entries. Strings use Unicode code points and Maps yield
+   * indexed reads include inherited values; missing positions become `undefined` entries. Strings use Unicode code points and a `Map` yields
    * entry pairs. Unsupported inputs produce `[]`.
    *
    * Fisher–Yates shuffling takes expected O(n) time and O(n) output storage. Use
@@ -1458,9 +1474,9 @@ export interface Random {
    * types/results.
    * @throws `RangeError` For invalid array-like lengths, invalid draws or repeated rejected
    * candidates.
-   * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randshufflecollection-random
+   * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randshufflecollection-random
    */
-  randShuffle<C extends object>(collection: C): CollectionItem<NoInfer<C>>[];
+  randShuffle<C extends object>(collection: C): CollectionItem<NoInferCollection<C>>[];
   /**
    * Creates a new array containing a collection's entries in random order.
    *
@@ -1468,7 +1484,7 @@ export interface Random {
    *
    * Finite iterables are consumed. The call does not write to the input collection, and item
    * objects retain their identities. Each input position appears once, including duplicates;
-   * sparse slots become `undefined` entries. Strings use Unicode code points and Maps yield
+   * indexed reads include inherited values; missing positions become `undefined` entries. Strings use Unicode code points and a `Map` yields
    * entry pairs. Unsupported inputs produce `[]`.
    *
    * Fisher–Yates shuffling takes expected O(n) time and O(n) output storage. Use
@@ -1482,9 +1498,9 @@ export interface Random {
    * types/results.
    * @throws `RangeError` For invalid array-like lengths, invalid draws or repeated rejected
    * candidates.
-   * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randshufflecollection-random
+   * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randshufflecollection-random
    */
-  randShuffle<C = undefined>(collection?: C): CollectionItem<NoInfer<C>>[];
+  randShuffle<C = undefined>(collection?: C): CollectionItem<NoInferCollection<C>>[];
   /**
    * Shuffles a writable array in place and returns the same array.
    *
@@ -1495,14 +1511,14 @@ export interface Random {
    * frozen arrays are not accepted.
    *
    * Fisher–Yates shuffling takes expected O(n) time and O(1) extra storage. The array
-   * iterator is not used. Sparse slots act as `undefined`; swaps may materialise holes.
+   * iterator is not used. Indexed reads include inherited values; missing positions act as `undefined`; swaps may materialise holes.
    *
    * @param items A writable, non-frozen array.
    * @returns The supplied array reference after shuffling.
    * @throws `TypeError` For non-arrays, frozen arrays, failed writes or invalid source
    * types/results.
    * @throws `RangeError` For invalid draws or repeated rejected candidates.
-   * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randshuffleinplaceitems-random
+   * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randshuffleinplaceitems-random
    */
   randShuffleInPlace<T>(items: T[]): (T | undefined)[];
   /**
@@ -1528,9 +1544,9 @@ export interface Random {
    * invalid source types/results.
    * @throws `RangeError` For a non-finite, fractional, negative or excessive count, invalid
    * array-like lengths, invalid draws or repeated rejections.
-   * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randsamplecollection-count-random
+   * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randsamplecollection-count-random
    */
-  randSample<C>(collection: C, count: number): CollectionItem<NoInfer<C>>[];
+  randSample<C>(collection: C, count: number): CollectionItem<NoInferCollection<C>>[];
   /**
    * Generates a random boolean with the supplied probability of `true`.
    *
@@ -1546,7 +1562,7 @@ export interface Random {
    * @throws `TypeError` For a non-number probability or invalid source types/results.
    * @throws `RangeError` For a probability outside `[0, 1]`, `NaN`, infinities or invalid
    * source draws.
-   * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randchanceprobability-random
+   * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randchanceprobability-random
    */
   randChance(probability: number): boolean;
 }
@@ -1562,12 +1578,12 @@ export interface Random {
  * shares its state; separate streams need separate callbacks. Exact sequences and draw
  * counts are not guaranteed across upgrades.
  *
- * @param [random=Math.random] A non-cryptographic source returning a primitive finite
+ * @param [random=Math.random] A source returning a primitive finite
  * number in `[0, 1)`.
  * @returns An object containing sampling methods, their aliases and `createPicker()`, all
  * using the captured source.
  * @throws `TypeError` At construction if the source is not a function. Source results and
  * other arguments are validated when the sampling methods need them.
- * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#createrandomrandom
+ * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#createrandomrandom
  */
 export function createRandom(random?: RandomSource): Random;

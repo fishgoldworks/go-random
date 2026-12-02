@@ -14,6 +14,15 @@ for (const [min, max, expected] of [
 ]) {
   test(`randInt: deterministic interval ${min}..${max}`, () => assert.equal(R.randInt(min, max, noRandom), expected));
 }
+
+test('randInt: preserves negative zero when it is the first bound', () => {
+  assert(Object.is(R.randInt(-0, 0, noRandom), -0));
+});
+
+test('randInt: preserves positive zero when it is the first bound', () => {
+  assert(Object.is(R.randInt(0, -0, noRandom), 0));
+});
+
 for (const [min, max] of [
   [0.1, 0.2],
   [-0.2, -0.1],
@@ -60,28 +69,34 @@ test('randInt: inclusive small-range endpoints are reachable', () => {
     3
   );
 });
+
 test('randInt: reversed bounds use the same interval', () => {
   const left = seeded(734),
     right = seeded(734);
   for (let i = 0; i < 100; i++) assert.equal(R.randInt(40, -12, left), R.randInt(-12, 40, right));
 });
+
 test('randInt: the full default domain contains reachable odd and even results', () => {
   const random = seeded(734),
     parity = new Set();
   for (let i = 0; i < 1000; i++) parity.add(R.randInt(undefined, undefined, random) % 2);
   assert.deepEqual([...parity].sort(), [0, 1]);
 });
+
 test('randInt: the maximum safe integer is reachable', () =>
   assert.equal(
     R.randInt(0, MAX, () => nearOne),
     MAX
   ));
+
 test('randInt: rejects a stuck valid source instead of looping forever', () => {
   assert.throws(() => R.randInt(0, 2, () => nearOne), RangeError);
 });
+
 test('randInt: resumes after initially unsuitable draws', () => {
   inRange(R.randInt(0, 2, sequence([nearOne, nearOne, 0])), 0, 2, true);
 });
+
 test('randInt: wide signed domains also reject a source stuck outside the interval', () => {
   assert.throws(() => R.randInt(-MAX, 1, () => 0.49999999), RangeError);
 });

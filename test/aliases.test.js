@@ -41,6 +41,7 @@ for (const [alias, original] of Object.entries(aliases)) {
     assert.deepEqual(result, expected);
     if (alias === 'shuffleInPlace') assert.equal(result, args[0]);
   });
+
   test(`bound alias ${alias} reuses the existing ${original} method`, () => {
     let calls = 0;
     const bound = rand.createRandom(() => {

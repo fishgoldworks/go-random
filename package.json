@@ -2,10 +2,12 @@
   "name": "go-random",
   "version": "2.0.0",
   "private": true,
-  "description": "Random value generation utilities",
+  "description": "Generate random values, select collection entries and shuffle arrays.",
   "license": "MIT",
-  "author": "Michael Ko",
-  "email": "koyote130708@gmail.com",
+  "author": {
+    "name": "fishgoldworks",
+    "url": "https://github.com/fishgoldworks"
+  },
   "keywords": [
     "random",
     "random number",
@@ -19,15 +21,12 @@
     "random value",
     "random generation"
   ],
-  "homepage": "https://github.com/koyote130708/go-random",
+  "homepage": "https://github.com/fishgoldworks/go-random",
   "repository": {
     "type": "git",
-    "url": "https://github.com/koyote130708/go-random.git"
+    "url": "https://github.com/fishgoldworks/go-random.git"
   },
   "type": "commonjs",
-  "engines": {
-    "node": ">=8"
-  },
   "main": "index.js",
   "scripts": {
     "build": "node scripts/build.js",
@@ -38,14 +37,16 @@
     "format": "prettier . --write",
     "format:check": "prettier . --check",
     "test": "node scripts/test.js",
-    "test:docs": "node scripts/docs.js --check && node --test scripts/test-docs.js && node scripts/check-readme.js",
+    "test:docs": "node scripts/docs.js --check && node --test test/docs/docs-generation.test.js && node scripts/check-readme.js",
     "test:types": "node scripts/test-types.js",
-    "test:build": "node --test scripts/test-build.js scripts/test-package-build.js",
+    "test:build": "node --test test/build/build-output.test.js test/build.test.js",
     "test:tooling": "node scripts/test-tooling.js",
     "test:artifacts": "node scripts/test-artifacts.js",
     "test:loaders": "node scripts/test-modules.js",
     "test:package": "node scripts/test-package.js",
+    "test:release": "node --test test/release/package-artifact.test.js test/release/package-consumer.test.js test/release/packing.test.js test/release/release-candidate-selection.test.js test/release/release-version.test.js test/release/root-guard.test.js test/release/verifier.test.js",
     "test:browser": "node scripts/test-browser.js",
+    "test:browser:engines": "node scripts/test-browser-engines.js",
     "test:examples": "node scripts/check-examples.js",
     "test:mutations": "node scripts/mutation.js",
     "coverage": "node scripts/test.js --coverage",
@@ -60,10 +61,14 @@
     "@eslint/js": "10.0.1",
     "eslint": "10.11.0",
     "globals": "16.5.0",
+    "playwright": "1.57.0",
     "prettier": "3.9.6",
-    "tar": "7.5.22",
-    "terser": "5.51.2",
+    "tar": "8.0.4",
+    "terser": "5.51.4",
     "typescript": "5.8.3",
     "typescript-eslint": "8.70.1"
+  },
+  "overrides": {
+    "minimatch@<11.0.1": "11.0.8"
   }
 }

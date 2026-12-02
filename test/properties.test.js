@@ -22,6 +22,7 @@ test('property: random integer intervals preserve bounds, type and integrality',
     inRange(R.randInt(min, max, random), min, max, true);
   }
 });
+
 test('property: decimal results belong to an independently enumerated legal grid', () => {
   const random = seeded(179);
   for (let places = 0; places <= 100; places++) {
@@ -42,6 +43,7 @@ test('property: decimal results belong to an independently enumerated legal grid
     }
   }
 });
+
 test('property: unformatted floats remain finite across tiny and huge magnitudes', () => {
   const random = seeded(717);
   for (let i = 0; i < 10000; i++) {
@@ -50,6 +52,7 @@ test('property: unformatted floats remain finite across tiny and huge magnitudes
     inRange(R.randFloat(a, b, null, random), Math.min(a, b), Math.max(a, b));
   }
 });
+
 test('property: token generation preserves requested code-point length and well-formedness', () => {
   for (let i = 0; i < 256; i++) {
     const value = R.randStr(i, ['', 'a😀', '😸', 'e\u0301'], seeded(i));
@@ -57,6 +60,7 @@ test('property: token generation preserves requested code-point length and well-
     assert.equal(value.isWellFormed(), true);
   }
 });
+
 test('property: selection never leaves the population or selects a zero weight', () => {
   const random = seeded(258);
   for (let n = 1; n <= 50; n++) {

@@ -18,16 +18,16 @@ var sampleInteger = require('./utils/sampleInteger.js');
  * @param {*} collection An array, string, finite iterable, array-like object or ordinary
  * record.
  * @param {number} count The required number of positions, from zero to the item count.
- * @param {function(): number} [random=Math.random] A non-cryptographic source returning a
+ * @param {function(): number} [random=Math.random] A source returning a
  * primitive finite number in `[0, 1)`.
  * @returns {Array} A new dense array of exactly `count` selected entries.
  * @throws {TypeError} For a non-number count, malformed collection access/Unicode or
  * invalid source types/results.
  * @throws {RangeError} For a non-finite, fractional, negative or excessive count, invalid
  * array-like lengths, invalid draws or repeated rejections.
- * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randsamplecollection-count-random
+ * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randsamplecollection-count-random
  * @example
- * randSample(["a", "b", "c"], 2);                        // => two distinct positions in random order
+ * randSample(["a", "b", "c"], 2);                        // => an array of two entries selected from distinct positions
  * randSample(["a", "b"], 1, function () { return 0; });  // => ["a"]
  * randSample(["a", "a"], 2);                             // => ["a", "a"]
  * randSample("😀", 1);                                    // => ["😀"]

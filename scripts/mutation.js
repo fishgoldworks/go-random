@@ -37,6 +37,7 @@ if (!Number.isSafeInteger(requestedLimit) || requestedLimit < 1) {
 const limit = all ? Infinity : requestedLimit;
 const files = fs
   .readdirSync(path.join(root, 'src'), { recursive: true })
+  .filter((n) => !n.split(path.sep).some((part) => part === 'temp' || part === '.tmp'))
   .filter((n) => n.endsWith('.js'))
   .map((n) => n.replaceAll(path.sep, '/'))
   .sort();
@@ -219,7 +220,14 @@ async function main() {
   try {
     temp = fs.mkdtempSync(path.join(os.tmpdir(), 'go-random-mutations-'));
     // Copy setup belongs to the same cleanup boundary as the campaign itself.
-    fs.cpSync(path.join(root, 'src'), path.join(temp, 'src'), { recursive: true });
+    fs.cpSync(path.join(root, 'src'), path.join(temp, 'src'), {
+      recursive: true,
+      filter: (file) =>
+        !path
+          .relative(root, file)
+          .split(path.sep)
+          .some((part) => part === 'temp' || part === '.tmp')
+    });
     fs.copyFileSync(path.join(root, 'index.js'), path.join(temp, 'index.js'));
     const environment = { ...process.env, GO_RANDOM_ENTRY: path.join(temp, 'index.js') };
     delete environment.NODE_V8_COVERAGE;

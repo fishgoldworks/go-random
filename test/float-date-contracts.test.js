@@ -93,7 +93,9 @@ test('unformatted floats: exact dyadic interpolation holds across binary scales'
 test('decimal floats: adjacent representable bounds preserve independently enumerated tick membership', () => {
   const view = new DataView(new ArrayBuffer(8));
   function adjacent(value, up) {
-    if (value === 0) return up ? Number.MIN_VALUE : -Number.MIN_VALUE;
+    if (value === 0) {
+      return up ? Number.MIN_VALUE : -Number.MIN_VALUE;
+    }
     view.setFloat64(0, value);
     view.setBigUint64(0, view.getBigUint64(0) + (value > 0 === up ? 1n : -1n));
     return view.getFloat64(0);
@@ -180,6 +182,7 @@ for (const [name, make] of [
     assert.equal(second.getTime(), 123);
     assert.equal(Date.prototype.getTime.call(date), 123);
   });
+
   test(`dates: invalid ${name} cannot supply a valid timestamp through overrides`, () => {
     const date = make(NaN);
     let calls = 0;

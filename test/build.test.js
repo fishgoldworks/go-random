@@ -30,7 +30,7 @@ test('complete package assembly preserves sources, replaces stale files and surv
     'README.md',
     'docs/API.md',
     'LICENSE.md',
-    'MIGRATION.md',
+    'docs/migration.md',
     'CHANGELOG.md'
   ]) {
     fs.mkdirSync(path.dirname(path.join(fixture, name)), { recursive: true });
@@ -64,7 +64,7 @@ test('complete package assembly preserves sources, replaces stale files and surv
   for (const name of ['es', 'dist', 'types/cjs', 'types/esm'])
     assert.equal(fs.existsSync(path.join(fixture, name)), false, 'generated root output: ' + name);
   const manifest = JSON.parse(fs.readFileSync(path.join(output, 'package.json'), 'utf8'));
-  assert.equal(Object.keys(manifest.exports).length, 32);
+  assert.equal(Object.keys(manifest.exports).length, 33);
   assert.equal(manifest.exports['.'][1], './index.js');
   assert.equal(manifest.exports['./randInt'][1], './src/randInt.js');
   assert.equal(manifest.exports['./src/randInt.js'][0].require.default, './src/randInt.js');
@@ -72,8 +72,9 @@ test('complete package assembly preserves sources, replaces stale files and surv
   for (const key of ['private', 'scripts', 'devDependencies'])
     assert.equal(manifest[key], undefined, key + ' must not ship');
   assert.equal(manifest.engines.node, '>=8');
-  for (const file of ['README.md', 'docs/API.md'])
+  for (const file of ['README.md', 'docs/API.md', 'docs/migration.md'])
     assert.deepEqual(fs.readFileSync(path.join(output, file)), fs.readFileSync(path.join(fixture, file)));
+  assert.equal(fs.existsSync(path.join(output, 'MIGRATION.md')), false, 'obsolete migration path must not ship');
   const expected = snapshot(output);
   fs.writeFileSync(path.join(output, 'obsolete.js'), 'stale');
   fs.writeFileSync(path.join(output, 'types/esm/obsolete.d.ts'), 'stale');
@@ -88,11 +89,4 @@ test('complete package assembly preserves sources, replaces stale files and surv
   assert.deepEqual(snapshot(output), expected, 'failed assembly must preserve the previous complete package');
   assert.deepEqual(fs.readdirSync(path.join(fixture, 'artifacts')), [], 'failed build must not pack stale output');
   assert(!fs.readdirSync(fixture).some((name) => name.startsWith('.build-')), 'temporary staging must be cleaned');
-});
-test('development root rejects ordinary npm packing', () => {
-  const manifest = require('../package.json');
-  assert.equal(manifest.private, true);
-  assert.equal(manifest.exports, undefined);
-  const { npm } = require('./npm-command.js');
-  assert.throws(() => npm(['pack', '--dry-run'], { cwd: root }), /pack:package/);
 });

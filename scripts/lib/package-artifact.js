@@ -3,9 +3,19 @@ const fs = require('node:fs'),
   path = require('node:path'),
   os = require('node:os');
 const { createHash } = require('node:crypto');
+const { gunzipSync } = require('node:zlib');
 const { npm } = require('../npm-command.js');
 const tar = require('tar');
 const assert = require('node:assert/strict');
+
+const packageEntryTypes = new Set(['File', 'OldFile', 'Directory']);
+const tarMetadataTypes = new Set([
+  'ExtendedHeader',
+  'OldExtendedHeader',
+  'GlobalExtendedHeader',
+  'NextFileHasLongPath',
+  'NextFileHasLongLinkpath'
+]);
 
 function requireArchive(file) {
   if (!file || file.startsWith('--')) throw new Error('Supply a tarball path produced by npm run pack:package.');
@@ -33,42 +43,79 @@ function inventory(directory, prefix = '') {
     })
     .sort();
 }
-function archiveInventory(archive) {
+function archiveInventory(archive, expectedPackage) {
+  let contents;
+  try {
+    contents = gunzipSync(fs.readFileSync(archive));
+  } catch (error) {
+    throw new Error('Invalid gzip archive: ' + archive, { cause: error });
+  }
+  assert.ok(contents.length >= 1024 && contents.length % 512 === 0, 'Incomplete tar blocks');
+  let offset = 0,
+    ended = false;
+  while (offset < contents.length) {
+    const block = contents.subarray(offset, offset + 512);
+    if (block.every((byte) => byte === 0)) {
+      assert.ok(
+        contents.length - offset >= 1024 && contents.subarray(offset).every((byte) => byte === 0),
+        'Invalid tar end blocks'
+      );
+      ended = true;
+      break;
+    }
+    const header = new tar.Header(contents, offset);
+    assert.ok(header.cksumValid, 'Invalid tar header checksum');
+    assert.ok(Number.isSafeInteger(header.size) && header.size >= 0, 'Invalid tar entry size');
+    // The entry iterator can skip unsupported types. Check their raw headers first.
+    if (!packageEntryTypes.has(header.type) && !tarMetadataTypes.has(header.type)) {
+      throw new Error('Unexpected tar entry: ' + header.path + ' (' + header.type + ')');
+    }
+    offset += 512 + Math.ceil(header.size / 512) * 512;
+    assert.ok(offset <= contents.length, 'Truncated tar entry');
+  }
+  assert.ok(ended, 'Missing tar end blocks');
   const files = [],
     directories = [],
     seen = new Set();
+  let manifestText;
   // Read the archive itself: npm omits links and some other entry types on install.
-  const parser = tar.list({
-    sync: true,
-    strict: true,
-    onReadEntry(entry) {
-      if (!['File', 'OldFile', 'Directory'].includes(entry.type)) {
-        throw new Error('Unexpected tar entry: ' + entry.path + ' (' + entry.type + ')');
-      }
-      const name = entry.path.replace(/\/$/, '');
-      if (name === 'package' && entry.type === 'Directory') return;
-      if (
-        !name.startsWith('package/') ||
-        name.includes('\\') ||
-        name.split('/').some((part) => !part || part === '.' || part === '..')
-      ) {
-        throw new Error('Invalid tar path: ' + entry.path);
-      }
-      const relative = name.slice('package/'.length),
-        key = relative.toLowerCase();
-      if (seen.has(key)) throw new Error('Duplicate tar entry: ' + entry.path);
-      seen.add(key);
-      (entry.type === 'Directory' ? directories : files).push(relative);
+  // Preserve backslashes so malformed paths are rejected on Windows as well.
+  for (const entry of tar.entriesSync(contents, { strict: true, platform: 'posix' })) {
+    if (!packageEntryTypes.has(entry.type)) {
+      throw new Error('Unexpected tar entry: ' + entry.path + ' (' + entry.type + ')');
     }
-  });
-  parser.on('ignoredEntry', (entry) => {
-    throw new Error('Unexpected tar entry: ' + entry.path + ' (' + entry.type + ')');
-  });
-  parser.end(fs.readFileSync(archive));
+    assert.ok(!entry.header.linkpath, 'Unexpected tar entry link path: ' + entry.path);
+    const name = entry.path.replace(/\/$/, '');
+    if (name === 'package' && entry.type === 'Directory') continue;
+    if (
+      !name.startsWith('package/') ||
+      name.includes('\\') ||
+      name.split('/').some((part) => !part || part === '.' || part === '..')
+    ) {
+      throw new Error('Invalid tar path: ' + entry.path);
+    }
+    const relative = name.slice('package/'.length),
+      key = relative.toLowerCase();
+    if (seen.has(key)) throw new Error('Duplicate tar entry: ' + entry.path);
+    seen.add(key);
+    (entry.type === 'Directory' ? directories : files).push(relative);
+    if (relative === 'package.json' && entry.type !== 'Directory') {
+      manifestText = Buffer.from(entry.bytes()).toString('utf8');
+    }
+  }
   for (const directory of directories) {
     if (!files.some((file) => file.startsWith(directory + '/'))) throw new Error('Empty tar directory: ' + directory);
   }
   assert.ok(files.includes('package.json'), 'Tarball must contain package/package.json');
+  const manifest = JSON.parse(manifestText);
+  assert.ok(
+    manifest && typeof manifest.name === 'string' && typeof manifest.version === 'string',
+    'Tarball must declare its package identity'
+  );
+  if (expectedPackage) {
+    assert.equal(manifest.name, expectedPackage.name, 'Packed package name differs from the fresh build');
+    assert.equal(manifest.version, expectedPackage.version, 'Packed package version differs from the fresh build');
+  }
   return files.sort();
 }
 function installArtifact(file) {
@@ -97,4 +144,4 @@ function installArtifact(file) {
     throw error;
   }
 }
-module.exports = { requireArchive, digest, installArtifact };
+module.exports = { requireArchive, digest, installArtifact, archiveInventory, inventory };

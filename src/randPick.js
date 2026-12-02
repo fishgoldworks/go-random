@@ -7,7 +7,7 @@ var pickIndex = require('./utils/pickIndex.js');
  *
  * Finite iterables are consumed. Ordinary arrays are not copied and only the selected
  * value is read; other supported collections are materialised into arrays. Strings yield
- * Unicode code points, Maps yield `[key, value]` pairs, and Sets yield values. Returned
+ * Unicode code points. By default, a `Map` yields `[key, value]` pairs, and a `Set` yields its values. Returned
  * objects retain their identity. The call does not write to the collection or weights.
  *
  * Array weights must match the item count. Named weights apply only to ordinary records:
@@ -19,15 +19,14 @@ var pickIndex = require('./utils/pickIndex.js');
  * record.
  * @param {Array|Object|null} [ratios] Positional or named weights; omitted or `null` means
  * equal weighting.
- * @param {function(): number} [random=Math.random] A non-cryptographic source returning a
+ * @param {function(): number} [random=Math.random] A source returning a
  * primitive finite number in `[0, 1)`.
- * @returns {*} The selected item, or `undefined` when nothing is selectable, a hole is
- * selected or the selected value is `undefined`.
+ * @returns {*} The selected item, or `undefined` when nothing is selectable, the selected indexed position has no value or the selected value is `undefined`.
  * @throws {TypeError} For malformed Unicode, invalid weight containers, named weights on a
  * non-record, or invalid source types/results.
  * @throws {RangeError} For invalid array-like lengths, misaligned or extra weights,
  * invalid draws or repeated rejected draws.
- * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randpickcollection-ratios-random
+ * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randpickcollection-ratios-random
  * @example
  * randPick(["red", "blue"]);                                   // => "red" or "blue"
  * randPick(["red", "blue"], [0, 1]);                           // => "blue"

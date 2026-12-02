@@ -96,6 +96,7 @@ for (const [shape, make] of stringCollections) {
     assert.deepEqual(R.randSample(value, 2, () => 0).sort(), ['a', '😀']);
     assert.equal(R.createPicker(value, [0, 1], () => 0)(), 'a');
   });
+
   test(`string collections: ${shape} empty values use the existing sentinels`, () => {
     assert.equal(R.randPick(make(''), undefined, noRandom), undefined);
     assert.equal(R.randIndex(make(''), undefined, noRandom), -1);
@@ -103,6 +104,7 @@ for (const [shape, make] of stringCollections) {
     assert.deepEqual(R.randSample(make('\uD800'), 0, noRandom), []);
     assert.equal(R.createPicker(make(''), undefined, noRandom)(), undefined);
   });
+
   test(`string collections: ${shape} rejects named weights`, () => {
     assert.throws(() => R.randPick(make('a'), { 0: 1 }, noRandom), TypeError);
     assert.throws(() => R.randIndex(make('a'), { 0: 1 }, noRandom), TypeError);
@@ -123,6 +125,7 @@ test('string collections: genuine wrappers ignore conversion, tag and iterator o
   assert.deepEqual(R.randShuffle(text, noRandom), ['😀']);
   assert.equal(R.createPicker(text, undefined, noRandom)(), '😀');
 });
+
 test('string collections: String-looking records are not coerced', () => {
   const record = { first: 'ok' };
   Object.defineProperties(record, {
@@ -144,6 +147,7 @@ test('string collections: String-looking records are not coerced', () => {
   });
   assert.equal(R.randPick(record, undefined, noRandom), 'ok');
 });
+
 test('string collections: arbitrary entry values are not Unicode-validated or unboxed', () => {
   const malformed = '\uD800',
     boxed = new String(malformed);
@@ -250,6 +254,7 @@ test('string collections: an immutable array-like length does not establish a st
   assert.deepEqual(R.randShuffle(values, noRandom), ['ok']);
   assert.equal(R.createPicker(values, undefined, noRandom)(), 'ok');
 });
+
 test('string collections: a non-configurable length getter does not outrank iteration', () => {
   const values = {
     *[Symbol.iterator]() {

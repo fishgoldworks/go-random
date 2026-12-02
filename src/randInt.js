@@ -18,14 +18,14 @@ var MAX_SAFE_INTEGER = 9007199254740991;
  * @param {*} [min=0] The numerically coercible inclusive lower bound.
  * @param {*} [max=Number.MAX_SAFE_INTEGER] The numerically coercible inclusive upper
  * bound.
- * @param {function(): number} [random=Math.random] A non-cryptographic source returning a
+ * @param {function(): number} [random=Math.random] A source returning a
  * primitive finite number in `[0, 1)`.
  * @returns {number} A randomly selected safe integer within the inclusive interval.
  * @throws {TypeError} For `NaN`, invalid numeric conversion or invalid source
  * types/results.
  * @throws {RangeError} For non-finite bounds, unsafe integer endpoints, an empty interval,
  * invalid draws or 128 consecutive rejected candidates.
- * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randintmin-max-random
+ * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randintmin-max-random
  * @example
  * randInt(2);                                    // => 0, 1 or 2
  * randInt();                                     // => 0 through 9007199254740991

@@ -33,10 +33,18 @@ function noRandom() {
 }
 
 function label(value) {
-  if (typeof value === 'string') return JSON.stringify(value);
-  if (typeof value === 'symbol') return String(value);
-  if (typeof value === 'bigint') return value + 'n';
-  if (Object.is(value, -0)) return '-0';
+  if (typeof value === 'string') {
+    return JSON.stringify(value);
+  }
+  if (typeof value === 'symbol') {
+    return String(value);
+  }
+  if (typeof value === 'bigint') {
+    return value + 'n';
+  }
+  if (Object.is(value, -0)) {
+    return '-0';
+  }
   return String(value);
 }
 

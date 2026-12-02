@@ -66,5 +66,9 @@ for (const name of ['go-random.js', 'go-random.min.js']) {
 }
 const { readableLength, minifiedLength } = require('./lib/artifact-contract.js').checkSourceMap(distribution);
 console.log(
-  'Compression: ' + readableLength + ' -> ' + minifiedLength + ' characters; source map matches readable bundle.'
+  'Compression: ' +
+    readableLength +
+    ' -> ' +
+    minifiedLength +
+    ' characters; browser source maps match authored sources.'
 );

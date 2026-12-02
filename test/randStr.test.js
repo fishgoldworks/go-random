@@ -11,6 +11,7 @@ test('randStr: exported defaults contain the full 62-symbol alphabet', () => {
   assert.equal(R.DEFAULT_STRING_CHARS, ALPHABET);
   assert.equal(R.randStr.DEFAULT_STRING_CHARS, ALPHABET);
 });
+
 test('randStr: exposes its output cap on the function and package', () => {
   assert.equal(R.randStr.MAX_STRING_LENGTH, 1000000);
   assert.equal(R.MAX_STRING_LENGTH, 1000000);
@@ -91,20 +92,24 @@ test('randStr: string array entries are equally likely tokens, not flattened cha
     'aaaa'
   );
 });
+
 test('randStr: repeated symbols preserve their multiplicity in the alphabet', () => {
   const output = Array.from({ length: 4 }, (_, i) => R.randStr(1, 'aaab', () => (i + 0.5) / 4)).join('');
   assert.equal(output, 'aaab');
 });
+
 test('randStr: every default symbol including uppercase H is reachable', () => {
   const found = new Set(),
     random = seeded(748);
   for (let i = 0; i < 4000; i++) found.add(R.randStr(1, undefined, random));
   assert.deepEqual([...found].sort(), [...ALPHABET].sort());
 });
+
 test('randStr: foreign-realm string arrays and frozen alphabets are supported', () => {
   assert.equal(R.randStr(3, vm.runInNewContext('["a"]'), noRandom), 'aaa');
   assert.equal(R.randStr(3, Object.freeze(['a']), noRandom), 'aaa');
 });
+
 test('randStr: each token getter is read only once before generation', () => {
   let reads = 0;
   const chars = ['a'];
@@ -117,6 +122,7 @@ test('randStr: each token getter is read only once before generation', () => {
   assert.equal(R.randStr(5, chars, noRandom), 'aaaaa');
   assert.equal(reads, 1);
 });
+
 test('randStr: alphabets are snapshotted before the source is called', () => {
   const chars = ['a', 'b'];
   assert.equal(
@@ -127,6 +133,7 @@ test('randStr: alphabets are snapshotted before the source is called', () => {
     'aaa'
   );
 });
+
 test('randStr: token getter exceptions propagate unchanged', () => {
   const error = new Error('token failed'),
     chars = ['a'];
@@ -140,11 +147,13 @@ test('randStr: token getter exceptions propagate unchanged', () => {
     (actual) => actual === error
   );
 });
+
 test('randStr: values at the documented output cap remain supported', () => {
   const result = R.randStr(1000000, 'a', noRandom);
   assert.equal(result.length, 1000000);
   assert.equal(result, 'a'.repeat(1000000));
 });
+
 test('randStr: changing published constant properties does not reconfigure generation', (t) => {
   const old = R.randStr.DEFAULT_STRING_CHARS;
   const cap = R.randStr.MAX_STRING_LENGTH;

@@ -19,19 +19,23 @@ function fixture(t) {
     'LICENSE.md',
     'README.md',
     'docs/API.md',
-    'MIGRATION.md',
+    'docs/migration.md',
     'CHANGELOG.md',
     'scripts/build.js',
+    'scripts/docs.js',
+    'scripts/README.template.md',
+    'scripts/API.template.md',
     'scripts/api.js',
     'scripts/package-layout.js',
-    'scripts/lib/build-output.js'
+    'scripts/lib/build-output.js',
+    'scripts/lib/source-map.js'
   ]) {
     fs.mkdirSync(path.dirname(path.join(directory, name)), { recursive: true });
     fs.cpSync(path.join(root, name), path.join(directory, name), { recursive: true });
   }
   // Isolate generator/staging validation from Terser. This disposable test double
   // preserves the raw bundle; it is NOT compression or release-build evidence.
-  // scripts/test-package-build.js and minify.test.js still exercise real Terser.
+  // test/build.test.js and minify.test.js still exercise real Terser.
   fs.writeFileSync(
     path.join(directory, 'scripts/minify.js'),
     `
@@ -74,6 +78,28 @@ exports.minify = function(source, filename) {
     }
   };
 }
+
+test('complete build regenerates README and API from changed canonical templates', (t) => {
+  const build = fixture(t);
+  for (const name of ['README', 'API'])
+    build.append('scripts/' + name + '.template.md', '\nUpdated template content.\n');
+  const result = build.run();
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  for (const file of ['README.md', 'docs/API.md']) {
+    const generated = fs.readFileSync(path.join(build.directory, file), 'utf8');
+    assert(generated.includes('Updated template content.'), file + ' must be regenerated');
+    assert.equal(fs.readFileSync(path.join(build.directory, 'package', file), 'utf8'), generated);
+  }
+});
+
+test('failed documentation generation preserves the previous package', (t) => {
+  const build = fixture(t);
+  build.append('scripts/README.template.md', '\n{{UNKNOWN_FIELD}}\n');
+  const result = build.run();
+  assert.notEqual(result.status, 0, result.stdout + result.stderr);
+  assert.match(result.stderr, /Unknown documentation field/);
+  build.assertPreserved();
+});
 
 test('build CLI rejects a falsy source-initialization failure and preserves the previous package', (t) => {
   const build = fixture(t);
@@ -126,4 +152,37 @@ test('build rejects unsupported CommonJS dependencies without changing the previ
   assert.notEqual(result.status, 0, result.stdout + result.stderr);
   assert.match(result.stderr, /Dynamic require unsupported:/);
   build.assertPreserved();
+});
+
+for (const directory of ['temp', '.tmp', 'utils/temp', 'utils/.tmp']) {
+  test('build rejects imported experiments in ' + directory + ' and preserves previous output', (t) => {
+    const build = fixture(t);
+    const experiment = path.join(build.directory, 'src', directory, 'probe.js');
+    fs.mkdirSync(path.dirname(experiment), { recursive: true });
+    fs.writeFileSync(experiment, 'module.exports = 7;\n');
+    build.append('src/randBool.js', '\nrequire("./' + directory + '/probe.js");\n');
+    const result = build.run();
+    assert.notEqual(result.status, 0, result.stdout + result.stderr);
+    assert.match(result.stderr, /Temporary directory is not a build input/);
+    assert.equal(fs.readFileSync(experiment, 'utf8'), 'module.exports = 7;\n');
+    build.assertPreserved();
+  });
+}
+
+test('build omits unused experiments without deleting them', (t) => {
+  const build = fixture(t);
+  for (const directory of ['temp', '.tmp', 'utils/temp', 'utils/.tmp']) {
+    const experiment = path.join(build.directory, 'src', directory, 'probe.js');
+    fs.mkdirSync(path.dirname(experiment), { recursive: true });
+    fs.writeFileSync(experiment, 'unfinished experiment syntax!');
+  }
+  const result = build.run();
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  for (const directory of ['temp', '.tmp', 'utils/temp', 'utils/.tmp']) {
+    assert.equal(fs.existsSync(path.join(build.directory, 'package/src', directory)), false);
+    assert.equal(
+      fs.readFileSync(path.join(build.directory, 'src', directory, 'probe.js'), 'utf8'),
+      'unfinished experiment syntax!'
+    );
+  }
 });

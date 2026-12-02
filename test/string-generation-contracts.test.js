@@ -283,6 +283,7 @@ for (const [shape, alphabet] of [
       }
     }
   });
+
   test(`string: ${shape} propagates late source exceptions without further draws`, () => {
     const values = trace();
     for (let position = 1; position < values.length; position++) {

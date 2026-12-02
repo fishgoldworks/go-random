@@ -117,6 +117,7 @@ try {
     );
   }
   checkDocumentation(path.join(fixture.consumer, 'node_modules/go-random'));
+  require('./test-types-compat')({ directory: path.join(fixture.consumer, 'node_modules/go-random') });
 } finally {
   fixture.cleanup();
 }

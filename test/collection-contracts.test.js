@@ -14,6 +14,29 @@ const consumers = [
   ['createPicker', (input, source) => R.createPicker(input, undefined, source)(), 'a']
 ];
 
+test('indexed collection reads include inherited values while preserving the input', () => {
+  const items = new Array(2);
+  const prototype = Object.create(Array.prototype);
+  Object.defineProperty(prototype, 0, { value: 'inherited', writable: true });
+  Object.setPrototypeOf(items, prototype);
+  items[1] = 'own';
+  assert.equal(
+    R.randPick(items, null, () => 0),
+    'inherited'
+  );
+  assert.equal(R.createPicker(items, null, () => 0)(), 'inherited');
+  assert.deepEqual(
+    R.randSample(items, 1, () => 0),
+    ['inherited']
+  );
+  assert.deepEqual(
+    R.randShuffle(items, () => 0),
+    ['own', 'inherited']
+  );
+  assert.equal(Object.prototype.hasOwnProperty.call(items, 0), false);
+  assert.equal(items[1], 'own');
+});
+
 for (const [shape, configure] of [
   ['ordinary', () => {}],
   ['shadowed call property', (method) => Object.defineProperty(method, 'call', { value: null })],
@@ -223,7 +246,9 @@ for (const [name, expected, selectedReads] of [
     let reads = 0;
     const input = new Proxy(['a', 'b'], {
       get(target, key) {
-        if (key === 'length') return target.length;
+        if (key === 'length') {
+          return target.length;
+        }
         if (key === '0') {
           reads++;
           return target[0];
@@ -313,7 +338,9 @@ for (const [label, replacement] of [
             let done = false;
             return {
               next() {
-                if (done) return { done: true };
+                if (done) {
+                  return { done: true };
+                }
                 done = true;
                 return { value: item, done: false };
               }

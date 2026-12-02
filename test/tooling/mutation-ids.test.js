@@ -121,3 +121,27 @@ for (const [name, from, to] of [
     }
   });
 }
+
+test('mutation discovery ignores preserved experiments at every source depth', () => {
+  const fixture = fixtureFor('module.exports = (a, b) => a + b;\n');
+  try {
+    const before = list(fixture);
+    for (const relative of [
+      'src/temp/probe.js',
+      'src/.tmp/probe.js',
+      'src/utils/temp/probe.js',
+      'src/utils/.tmp/probe.js'
+    ]) {
+      const file = path.join(fixture, relative);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, 'module.exports = (a, b) => a * b;\n');
+    }
+    assert.deepEqual(list(fixture), before);
+    assert.equal(
+      fs.readFileSync(path.join(fixture, 'src/temp/probe.js'), 'utf8'),
+      'module.exports = (a, b) => a * b;\n'
+    );
+  } finally {
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});

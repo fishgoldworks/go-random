@@ -5,6 +5,7 @@ const ts = require('typescript');
 const { functions, constants, aliases } = require('./api.js');
 const namespaceNames = [...functions, ...constants, ...Object.keys(aliases)];
 const { minify } = require('./minify.js');
+const { assemble } = require('./lib/source-map.js');
 const { root, consumerManifest } = require('./package-layout.js');
 const publish = require('./lib/build-output.js');
 async function generate(outputRoot) {
@@ -34,6 +35,14 @@ async function generate(outputRoot) {
     const resolved = path.resolve(path.dirname(file), specifier);
     if (!specifier.startsWith('.') || !resolved.startsWith(root + path.sep) || !fs.existsSync(resolved))
       throw new Error(`Invalid local dependency ${specifier} in ${file}`);
+    if (
+      path
+        .relative(root, resolved)
+        .split(path.sep)
+        .slice(0, -1)
+        .some((name) => name === 'temp' || name === '.tmp')
+    )
+      throw new Error('Temporary directory is not a build input: ' + resolved);
     return resolved;
   }
   const modules = new Map();
@@ -60,13 +69,21 @@ async function generate(outputRoot) {
     [...namespaceNames].sort(),
     'Public API inventory must match the source'
   );
+  require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'docs.js')], { stdio: 'inherit' });
   fs.mkdirSync(outputRoot, { recursive: true });
   for (const info of modules.values()) {
     const destination = path.join(outputRoot, path.relative(root, info.file));
     fs.mkdirSync(path.dirname(destination), { recursive: true });
     fs.copyFileSync(info.file, destination);
   }
-  for (const name of ['README.md', 'docs/API.md', 'LICENSE.md', 'CHANGELOG.md', 'MIGRATION.md']) {
+  for (const name of functions) {
+    fs.writeFileSync(path.join(outputRoot, name + '.js'), `module.exports = require("./src/${name}.js");\n`);
+    fs.writeFileSync(
+      path.join(outputRoot, name + '.d.ts'),
+      `import callable = require("./types/cjs/${name}.js");\nexport = callable;\n`
+    );
+  }
+  for (const name of ['README.md', 'docs/API.md', 'LICENSE.md', 'CHANGELOG.md', 'docs/migration.md']) {
     fs.mkdirSync(path.dirname(path.join(outputRoot, name)), { recursive: true });
     fs.copyFileSync(path.join(root, name), path.join(outputRoot, name));
   }
@@ -78,7 +95,7 @@ async function generate(outputRoot) {
   for (const info of modules.values()) {
     if (info.file === path.join(root, 'index.js')) continue;
     let exportCount = 0;
-    const statements = info.ast.statements.map((statement) => {
+    const statements = info.ast.statements.flatMap((statement) => {
       if (ts.isVariableStatement(statement) && statement.declarationList.declarations.length === 1) {
         const declaration = statement.declarationList.declarations[0];
         if (declaration.initializer && isRequire(declaration.initializer)) {
@@ -93,6 +110,28 @@ async function generate(outputRoot) {
       if (ts.isExpressionStatement(statement) && isExport(statement.expression)) {
         exportCount++;
         const value = statement.expression.right;
+        const name = path.basename(info.file, '.js');
+        if (functions.includes(name) && path.dirname(info.file) === path.join(root, 'src')) {
+          return [
+            ...(ts.isIdentifier(value) && value.text === name
+              ? []
+              : [
+                  f.createVariableStatement(
+                    undefined,
+                    f.createVariableDeclarationList(
+                      [f.createVariableDeclaration(name, undefined, undefined, value)],
+                      ts.NodeFlags.Const
+                    )
+                  )
+                ]),
+            f.createExportAssignment(undefined, false, f.createIdentifier(name)),
+            f.createExportDeclaration(
+              undefined,
+              false,
+              f.createNamedExports([f.createExportSpecifier(false, undefined, name)])
+            )
+          ];
+        }
         return f.createExportAssignment(undefined, false, value);
       }
       return statement;
@@ -127,34 +166,61 @@ async function generate(outputRoot) {
 
   // Single-source browser linker: every dependency is static, local and validated.
   // ESM and CJS runtime outputs contain no compiler/build-time dependency.
-  const bundled = [...modules.values()]
-    .map((info) => {
-      const transformed = ts.transform(info.ast, [
-        (context) => (file) => {
-          function visit(node) {
-            if (isRequire(node))
-              return f.updateCallExpression(node, node.expression, undefined, [
-                f.createNumericLiteral(modules.get(dependency(info.file, node)).id)
-              ]);
-            return ts.visitEachChild(node, visit, context);
+  const bundled = [...modules.values()].flatMap((info) => {
+    const transformed = ts.transpileModule(info.text, {
+      fileName: info.file,
+      compilerOptions: {
+        target: ts.ScriptTarget.ESNext,
+        module: ts.ModuleKind.None,
+        sourceMap: true,
+        inlineSources: true,
+        newLine: ts.NewLineKind.LineFeed
+      },
+      transformers: {
+        before: [
+          (context) => (file) => {
+            function visit(node) {
+              if (isRequire(node))
+                return f.updateCallExpression(node, node.expression, undefined, [
+                  f.createNumericLiteral(modules.get(dependency(info.file, node)).id)
+                ]);
+              return ts.visitEachChild(node, visit, context);
+            }
+            return ts.visitNode(file, visit);
           }
-          return ts.visitNode(file, visit);
-        }
-      ]);
-      const output = printer.printFile(transformed.transformed[0]);
-      transformed.dispose();
-      return `${info.id}: function(require, module, exports) {\n${output}\n}`;
-    })
-    .join(',\n');
+        ]
+      }
+    });
+    const map = JSON.parse(transformed.sourceMapText);
+    map.sources = ['../' + path.relative(root, info.file).split(path.sep).join('/')];
+    const code = transformed.outputText.replace(/\/\/# sourceMappingURL=[^\r\n]*(?:\r?\n)?$/, '');
+    return [
+      { code: `${info.id ? ',\n' : ''}${info.id}: function(require, module, exports) {\n` },
+      { code, map },
+      { code: '\n}' }
+    ];
+  });
   const metadata = require('../package.json');
   const license = fs.readFileSync(path.join(root, 'LICENSE.md'), 'utf8').replace(/\r\n/g, '\n').trim();
   const banner = `/*! go-random ${metadata.version} | ${metadata.license}\n\n${license}\n*/\n`;
-  const raw =
-    banner +
-    `(function(root, factory) {\nif(typeof module === "object" && module !== null && module.exports) module.exports = factory();\nelse if(typeof define === "function" && define.amd) define([], factory);\nelse if(typeof exports === "object" && exports !== null) exports.Random = factory();\nelse root.Random = factory();\n})(typeof globalThis !== "undefined" && globalThis !== null ? globalThis : this, function() {\nvar modules = {${bundled}};\nvar cache = {};\nfunction load(id) {\nif(cache[id]) return cache[id].exports;\nvar module = {exports: {}}; cache[id] = module;\nmodules[id](load, module, module.exports); return module.exports;\n}\nreturn load(0);\n});\n`;
-  const output = minify(raw, 'go-random.js', banner);
+  const browser = assemble('go-random.js', [
+    {
+      code:
+        banner +
+        `(function(root, factory) {\nif(typeof module === "object" && module !== null && module.exports) module.exports = factory();\nelse if(typeof define === "function" && define.amd) define([], factory);\nelse if(typeof exports === "object" && exports !== null) exports.Random = factory();\nelse root.Random = factory();\n})(typeof globalThis !== "undefined" && globalThis !== null ? globalThis : this, function() {\nvar modules = {`
+    },
+    ...bundled,
+    {
+      code: `};\nvar cache = {};\nfunction load(id) {\nif(cache[id]) return cache[id].exports;\nvar module = {exports: {}}; cache[id] = module;\nmodules[id](load, module, module.exports); return module.exports;\n}\nreturn load(0);\n});\n`
+    }
+  ]);
+  const output = minify(browser.code, 'go-random.js', banner, browser.map);
   fs.mkdirSync(path.join(outputRoot, 'dist'), { recursive: true });
-  fs.writeFileSync(path.join(outputRoot, 'dist/go-random.js'), output.readable);
+  fs.writeFileSync(
+    path.join(outputRoot, 'dist/go-random.js'),
+    output.readable + '//# sourceMappingURL=go-random.js.map\n'
+  );
+  fs.writeFileSync(path.join(outputRoot, 'dist/go-random.js.map'), JSON.stringify(browser.map) + '\n');
   fs.writeFileSync(
     path.join(outputRoot, 'dist/go-random.min.js'),
     output.code + '//# sourceMappingURL=go-random.min.js.map\n'
@@ -209,7 +275,7 @@ async function generate(outputRoot) {
       fs.writeFileSync(
         path.join(dir, name + '.d.ts'),
         format === 'esm'
-          ? `export {${name} as default} from "./index.js";\n`
+          ? `export {${name} as default, ${name}} from "./index.js";\n`
           : `import {${name}} from "./index.js";\nexport = ${name};\n`
       );
   }

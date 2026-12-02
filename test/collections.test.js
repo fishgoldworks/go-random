@@ -74,6 +74,7 @@ for (const [name, factory, first = 'a', second = 'b'] of fixtures) {
       1
     );
   });
+
   test(`randPick: ${name} exposes values in its documented order`, () => {
     assert.deepEqual(
       R.randPick(factory(), undefined, () => 0),
@@ -84,6 +85,7 @@ for (const [name, factory, first = 'a', second = 'b'] of fixtures) {
       second
     );
   });
+
   test(`weighted selection: array weights align with ${name}`, () => {
     assert.equal(
       R.randIndex(factory(), [0, 1], () => 0),
@@ -142,6 +144,7 @@ test('collections: an exhausted iterator stays empty', () => {
   assert.equal(R.randPick(iterator, undefined, noRandom), undefined);
   assert.equal(R.randIndex(iterator, undefined, noRandom), -1);
 });
+
 test('collections: sparse arrays retain indexed slots, including holes', () => {
   const values = new Array(2);
   values[1] = 'b';
@@ -158,6 +161,7 @@ test('collections: sparse arrays retain indexed slots, including holes', () => {
     'b'
   );
 });
+
 test('collections: array-like gaps become undefined values', () => {
   const values = { 1: 'b', length: 2 };
   assert.equal(
@@ -169,6 +173,7 @@ test('collections: array-like gaps become undefined values', () => {
     'b'
   );
 });
+
 test('collections: arrays retain indexed semantics over a custom iterator', () => {
   const values = ['a', 'b'];
   values[Symbol.iterator] = function* () {
@@ -179,6 +184,7 @@ test('collections: arrays retain indexed semantics over a custom iterator', () =
     'a'
   );
 });
+
 test('collections: callable iterators take priority over numeric length', () => {
   const values = {
     length: 900,
@@ -188,6 +194,7 @@ test('collections: callable iterators take priority over numeric length', () => 
   };
   assert.equal(R.randPick(values), 'a');
 });
+
 test('collections: record order is Object.keys order, including numeric names', () => {
   const record = { 8: 'eight', 2: 'two', z: 'zed', a: 'aye' };
   assert.equal(
@@ -203,14 +210,17 @@ test('collections: record order is Object.keys order, including numeric names', 
     3
   );
 });
+
 test('collections: record symbols and non-enumerable values are ignored', () => {
   const record = { a: 'a', [Symbol('hidden')]: 'wrong' };
   Object.defineProperty(record, 'hidden', { value: 'wrong' });
   assert.equal(R.randPick(record), 'a');
 });
+
 test('collections: a constructor property is ordinary record data', () => {
   assert.equal(R.randPick({ constructor: 'a' }), 'a');
 });
+
 test('collections: a non-numeric length property remains record data', () => {
   const record = { length: 'a' };
   assert.equal(R.randPick(record), 'a');
@@ -242,6 +252,7 @@ test('collections: unweighted array indexing never reads values', () => {
     0
   );
 });
+
 test('collections: array picking reads only the selected value', () => {
   const values = ['a', 'b'];
   Object.defineProperty(values, 0, {
@@ -254,6 +265,7 @@ test('collections: array picking reads only the selected value', () => {
     'b'
   );
 });
+
 test('collections: weighted array indexing also avoids value reads', () => {
   const values = new Array(2);
   Object.defineProperty(values, 1, {
@@ -281,6 +293,7 @@ for (const weighted of [false, true]) {
     );
     assert.equal(yielded, 2);
   });
+
   test(`collections: iterator method getter is read once (${weighted ? 'weighted' : 'unweighted'})`, () => {
     let reads = 0;
     const values = {
@@ -298,6 +311,7 @@ for (const weighted of [false, true]) {
     );
     assert.equal(reads, 1);
   });
+
   test(`collections: array-like length is read once (${weighted ? 'weighted' : 'unweighted'})`, () => {
     let reads = 0;
     const values = {
@@ -328,6 +342,7 @@ test('collections: a non-numeric record length getter is read once with named we
   );
   assert.equal(reads, 1);
 });
+
 test('collections: each record value getter is read once', () => {
   let reads = 0;
   const values = {
@@ -339,6 +354,7 @@ test('collections: each record value getter is read once', () => {
   assert.equal(R.randPick(values), 'a');
   assert.equal(reads, 1);
 });
+
 test('collections: named weights use the same key snapshot as record values', () => {
   const values = {
     get 0() {
@@ -352,6 +368,7 @@ test('collections: named weights use the same key snapshot as record values', ()
     'b'
   );
 });
+
 test('collections: changing the original record from a weight getter does not shift its values', () => {
   const values = { a: 'a', b: 'b' };
   const weights = {
@@ -366,6 +383,7 @@ test('collections: changing the original record from a weight getter does not sh
     'b'
   );
 });
+
 test('collections: iterator completion follows truthiness and does not read a finished value', () => {
   const values = {
     [Symbol.iterator]() {
@@ -383,6 +401,7 @@ test('collections: iterator completion follows truthiness and does not read a fi
   };
   assert.equal(R.randIndex(values), -1);
 });
+
 test('collections: malformed iterators throw rather than silently becoming records', () => {
   assert.throws(
     () =>
@@ -407,6 +426,7 @@ test('collections: malformed iterators throw rather than silently becoming recor
     TypeError
   );
 });
+
 test('collections: iterator and accessor exceptions propagate unchanged', () => {
   const error = new Error('input failed');
   for (const value of [
@@ -445,6 +465,7 @@ test('collections: iterator and accessor exceptions propagate unchanged', () => 
       (actual) => actual === error
     );
 });
+
 test('collections: inputs and contained object identities are preserved', () => {
   const item = Object.freeze({ a: 1 });
   const array = Object.freeze([item, 'b']),

@@ -56,6 +56,7 @@ test('mutation score gives no kill credit to a timed-out test process', () => {
   assert.equal(report.threshold, 80);
   assert.equal(result.status, 1, result.stdout + result.stderr);
 });
+
 test('a timeout fails the mutation gate even when killed-only score meets 80 percent', () => {
   const { result, report } = campaign(4, 1, 0);
   assert.deepEqual(report.counts, { killed: 4, survived: 0, timeout: 1, invalid: 0 });
@@ -63,6 +64,7 @@ test('a timeout fails the mutation gate even when killed-only score meets 80 per
   assert.equal(report.score, 80);
   assert.equal(report.threshold, 80);
 });
+
 test('mutation gate accepts 80 percent without timeouts or invalid results', () => {
   const { result, report } = campaign(4, 0, 1);
   assert.equal(result.status, 0, result.stdout + result.stderr);
@@ -70,11 +72,13 @@ test('mutation gate accepts 80 percent without timeouts or invalid results', () 
   assert.deepEqual(report.counts, { killed: 4, survived: 1, timeout: 0, invalid: 0 });
   assert.match(result.stdout, /"threshold": 80/);
 });
+
 test('mutation gate rejects a killed-only score below 80 percent', () => {
   const { result, report } = campaign(3, 0, 2);
   assert.equal(result.status, 1, result.stdout + result.stderr);
   assert.equal(report.score, 60);
 });
+
 test('an invalid mutant fails the mutation gate even with every valid mutant killed', () => {
   const { result, report } = campaign(4, 0, 0, 1);
   assert.equal(result.status, 1, result.stdout + result.stderr);

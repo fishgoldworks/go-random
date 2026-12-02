@@ -26,8 +26,8 @@ diagnostic test is explicitly identified below. Timing assertions are not unit t
 | Source facade    | Full methods, preserved no/one/two-argument defaults, detached calls, explicit/captured default source, shared versus separate caller state, lazy draw errors, bound pickers.                                                                                               |
 | Type consumers   | CJS/ESM root and subpath imports, readonly/literal/record/Map inference, source-bound signatures, expected errors, private-helper encapsulation.                                                                                                                            |
 | Documentation    | Executed JSDoc calls including expected errors, deterministic outcomes and representative collection forms.                                                                                                                                                                 |
-| Distribution     | Same Node public suite for native ESM and readable/compact bundles; installed tarball replay; real Chromium assertion matrix.                                                                                                                                               |
-| Build utilities  | Regex/division/template/string preservation, ASI, postfix and adjacent operators, accessor side effects and source-map format.                                                                                                                                              |
+| Distribution     | Same Node public suite for native ESM and readable/compact bundles; installed tarball replay; real Chrome and Chromium/Firefox/WebKit assertion matrices.                                                                                                                   |
+| Build utilities  | Regex/division/template/string preservation, ASI, postfix and adjacent operators, accessor side effects, both browser map references, authored sources/content and composed original positions.                                                                             |
 
 The same public suite is repeated against all four representations. Property
 tests evaluate many inputs within one test. The browser fixture has its own
@@ -62,7 +62,7 @@ float interpolation and high-precision scaled endpoints. No private helper is im
 `test/types/broad-input.cts` and `.mts` require unsafe assignments to be rejected,
 cover unknown/object/open/keyless shapes and unions, check direct/subpath/bound APIs,
 and retain inference tests for known collections. They compile against the installed
-package as well as the repository package. `test/tooling/release-version.test.js`
+package as well as the repository package. `test/release/release-version.test.js`
 executes the actual module verifier against isolated alternate-version fixtures.
 These tooling/type fixtures are separate from the runtime black-box suite.
 
@@ -197,7 +197,7 @@ contract without scanning or altering runtime inputs.
 `test/weighted-picker-contracts.test.js` checks exact finite probability masses
 for small integer-ratio vectors whose sums are powers of two. The same midpoints
 are replayed across six power-of-two scales, from subnormal to large finite
-weights, through `randIndex`, `randPick` and `createPicker`. Expected counts come
+weights, through [`randIndex`](API.md#randindexcollection-ratios-random), [`randPick`](API.md#randpickcollection-ratios-random) and [`createPicker`](API.md#createpickercollection-ratios-random). Expected counts come
 from the supplied ratios, not a copy of cumulative-weight normalization or binary
 search. Boundary controls cover named-key order and positive-infinity precedence.
 Precision-loss cases retain the documented floating-point policy; extremely small
@@ -241,20 +241,36 @@ or speed, or certifies a PRNG.
 
 ## Coverage and minimum runtime
 
-The enforced thresholds are 100% lines, 99.7% branches and 100% functions.
+`test/tooling/test-runner.test.js` verifies callback execution through the actual
+CLI, including unmatched filters, premature zero exits with a passing sibling,
+explicit skips/todos, selected report destinations and a real outer Node test
+worker. Structured per-worker completion records keep synthetic file passes from
+approving unfinished tests. `--experimental-test-isolation=none` uses the final
+in-process harness summary instead. Valid filters still select a subset.
+Inherited-isolation controls run where Node permits that flag in `NODE_OPTIONS`;
+Node 22 rejects it natively, so those six controls explicitly skip there while
+the CLI-isolation, filtering and worker-completion cases still run.
+
+`test/tooling/test-conventions.test.js` uses the existing TypeScript parser to
+check maintained test/helper/browser JavaScript for adjacent case separators and
+braced conditional returns. Its controls cover direct declarations, modifiers
+and awaited `t.test` calls while excluding fixture strings. Distinct setup,
+action and assertion phases also require reader review; the bounded syntax
+check cannot assess those responsibilities.
+
+The gate requires 100% coverage of lines, branches and functions.
 The coverage gate uses raw covered/total counts from Node's structured coverage
 summary rather than integer CLI thresholds or rounded display percentages.
-Before running coverage tests, the runner inventories every JavaScript file under
-`src/`, including nested helpers. The reported file set must match that inventory:
-an unimported file or a caller-supplied include/exclude filter cannot silently
-change the source-only denominator. This check does not import otherwise unused
-modules to manufacture coverage. Missing or invalid coverage fails the gate.
+Before running coverage tests, the runner inventories the root `index.js` and
+every JavaScript file under `src/`, including nested helpers. The reported file
+set must match that inventory. An unimported file or a caller-supplied
+include/exclude filter that changes the file set fails the gate.
 
-Regression fixtures exercise both sides of the decimal boundary, absent and
-partial source coverage, caller reporter destinations, and failing tests. Use the
-current command output for measured percentages; coverage can vary with the Node
-version and paths reached by default random draws. A percentage is not proof of
-correctness. No source is excluded to raise the result.
+Regression fixtures check that the gate rejects a single uncovered branch, an
+unimported root entry and missing or partial coverage. They also verify that the
+runner preserves caller reporter destinations and failing test status. Use the
+current command output for measured percentages. Coverage can vary with the Node
+version and paths reached by default random draws.
 
 The unit runner deliberately selects direct `test/*.test.js` files, while the
 tooling runner selects direct `test/tooling/*.test.js` files. An empty selected
@@ -269,7 +285,7 @@ name, so there is no equivalent public call for that fallback name. It is not
 an independent validation of an alternate artifact and must not be counted as
 such. Public conversion behaviour is covered separately.
 
-The empty/all-zero weighted-snapshot check now uses public `createPicker` calls
+The empty/all-zero weighted-snapshot check now uses public [`createPicker`](API.md#createpickercollection-ratios-random) calls
 through `GO_RANDOM_ENTRY`, rather than importing `pickWeightedIndex`. It exercises
 the same empty/zero-total behaviour in each selected artifact, without prescribing
 an internal return sentinel. Both existing test cases remain; no source or tests
@@ -316,7 +332,7 @@ It exercises forwarding through the public namespace and detached bound methods:
 nonzero decimal precision, invalid precision, positional/named/zero weights, and
 omitted versus explicit undefined/null numeric and date bounds.
 
-Each of the twelve bound methods (including `createPicker`) is compared with its
+Each of the twelve bound methods (including [`createPicker`](API.md#createpickercollection-ratios-random)) is compared with its
 corresponding direct public call using controlled sources. This is a forwarding
 check, not an independent numerical oracle. Original source exceptions, invalid
 results and successful recovery use the same bound instance. In-place failures
@@ -337,7 +353,7 @@ format. Type-inference and installed-package compatibility remain separate check
 
 ## Documentation generation and guidance
 
-`scripts/test-docs.js` checks document-wide navigation identities, including literal
+`test/docs/docs-generation.test.js` checks document-wide navigation identities, including literal
 headings that collide with generated duplicate suffixes, headings omitted from
 Contents, reference subsections, fenced examples, optional closing hashes and
 heading padding. It asserts concrete generated links rather than copying the
@@ -386,5 +402,17 @@ Mixed Preserve/Bundler on 5.4.2 has a compiler resolver-cache limitation: a prio
 `require` resolution can be reused for an `import`, exposing the wrong declaration
 format. It reproduces with an unrelated minimal conditional-export package.
 The pinned 5.8.3 compiler passes both formats together without relaxing alias
-assertions; normal verification retains that mixed-program check. Legacy
-node/node10 resolution is supported for bare-root imports only.
+assertions. Normal verification retains that mixed-program check. Legacy
+`node` and `node10` resolution support the package root and focused CommonJS
+subpaths through physical entry files and declarations. Native ESM imports use
+`Node16`, `NodeNext` or `Bundler` resolution.
+
+## Release candidate boundaries
+
+`test/release/` owns archive installation, root guards, retained candidate identity,
+CLI selection, fresh packing and source-build correspondence. Its controls cover
+missing/ambiguous inputs, physical and broken directory aliases, inherited dry-run,
+absent archive writes, replacement/rollback/cleanup faults, paired primary and
+cleanup failures including falsy values, and a source-only comment mismatch.
+The normal verifier builds and packs once, while retained verification builds
+once and compares every file before running candidate-dependent checks.

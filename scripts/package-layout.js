@@ -2,6 +2,8 @@
 const fs = require('node:fs'),
   path = require('node:path');
 const root = path.resolve(__dirname, '..');
+const { functions } = require('./api.js');
+const consumerEngines = { node: '>=8' };
 const packageRoot = path.join(root, 'package');
 // Verification may select an installed, immutable candidate. The build always
 // owns packageRoot and must never write into this consumer location.
@@ -24,23 +26,34 @@ function consumerManifest() {
     'license',
     'keywords',
     'homepage',
-    'repository',
-    'engines'
+    'repository'
   ]) {
     if (metadata[key] !== undefined) result[key] = metadata[key];
   }
   Object.assign(result, {
+    engines: consumerEngines,
     main: 'index.js',
     type: 'commonjs',
     module: 'es/index.js',
     types: 'types/cjs/index.d.ts',
-    sideEffects: false,
+    typesVersions: {
+      '*': {
+        'index.js': ['types/cjs/index.d.ts'],
+        ...Object.fromEntries(functions.map((name) => ['src/' + name + '.js', ['types/cjs/' + name + '.d.ts']])),
+        '*': ['*']
+      }
+    },
+    sideEffects: ['./dist/go-random.js', './dist/go-random.min.js'],
+    unpkg: './dist/go-random.min.js',
+    jsdelivr: './dist/go-random.min.js',
     files: [
       'index.js',
+      ...functions.flatMap((name) => [name + '.js', name + '.d.ts']),
       'src/**/*.js',
       'es/**/*.js',
       'es/package.json',
       'dist/go-random.js',
+      'dist/go-random.js.map',
       'dist/go-random.min.js',
       'dist/go-random.min.js.map',
       'types/cjs/',
@@ -49,7 +62,7 @@ function consumerManifest() {
       'docs/API.md',
       'LICENSE.md',
       'CHANGELOG.md',
-      'MIGRATION.md'
+      'docs/migration.md'
     ]
   });
   function entry(name, commonjs) {
@@ -63,13 +76,14 @@ function consumerManifest() {
     ];
   }
   const exports = { '.': entry('index', './index.js') };
-  for (const name of require('./api.js').functions) {
-    if (!/^[A-Za-z][A-Za-z0-9]*$/.test(name) || name === 'index' || exports['./' + name])
-      throw new Error('Invalid public entry: ' + name);
+  for (const name of functions) {
+    if (!/^[A-Za-z][A-Za-z0-9]*$/.test(name) || exports['./' + name]) throw new Error('Invalid public entry: ' + name);
     exports['./' + name] = entry(name, './src/' + name + '.js');
+  }
+  for (const name of functions) {
     exports['./src/' + name + '.js'] = entry(name, './src/' + name + '.js');
   }
-  for (const file of ['go-random.js', 'go-random.min.js', 'go-random.min.js.map'])
+  for (const file of ['go-random.js', 'go-random.js.map', 'go-random.min.js', 'go-random.min.js.map'])
     exports['./dist/' + file] = './dist/' + file;
   exports['./index.js'] = entry('index', './index.js');
   exports['./package.json'] = './package.json';
@@ -119,4 +133,4 @@ function consumerManifest() {
     fields.filter((field) => Object.hasOwn(result, field)).map((field) => [field, result[field]])
   );
 }
-module.exports = { root, packageRoot, consumerRoot, consumerManifest };
+module.exports = { root, packageRoot, consumerRoot, consumerEngines, consumerManifest };

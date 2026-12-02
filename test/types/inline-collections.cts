@@ -235,13 +235,13 @@ const focusedThisPick = pick(
   [1, 1]
 );
 type WeightedInferenceChecks = [
-  Expect<Equal<typeof weightedThisPick, number | undefined>>,
-  Expect<Equal<typeof nullThisPick, number | undefined>>,
-  Expect<Equal<typeof undefinedThisPick, number | undefined>>,
-  Expect<Equal<ReturnType<typeof weightedThisPicker>, number | undefined>>,
-  Expect<Equal<typeof boundThisPick, number | undefined>>,
-  Expect<Equal<ReturnType<typeof boundThisPicker>, number | undefined>>,
-  Expect<Equal<typeof focusedThisPick, number | undefined>>
+  Expect<Equal<typeof weightedThisPick, number | number[] | undefined>>,
+  Expect<Equal<typeof nullThisPick, number | number[] | undefined>>,
+  Expect<Equal<typeof undefinedThisPick, number | number[] | undefined>>,
+  Expect<Equal<ReturnType<typeof weightedThisPicker>, number | number[] | undefined>>,
+  Expect<Equal<typeof boundThisPick, number | number[] | undefined>>,
+  Expect<Equal<ReturnType<typeof boundThisPicker>, number | number[] | undefined>>,
+  Expect<Equal<typeof focusedThisPick, number | number[] | undefined>>
 ];
 // @ts-expect-error positional weights cannot turn numeric iterator items into text
 const invalidWeightedPick: string | undefined = weightedThisPick;

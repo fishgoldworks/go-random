@@ -36,6 +36,7 @@ for (const [name, run] of Object.entries(calls)) {
     assert.doesNotThrow(() => run(() => 0));
     assert.doesNotThrow(() => run(() => -0));
   });
+
   test(`${name}: propagates a caller's source exception`, () => {
     const error = new Error('source failed');
     assert.throws(
@@ -46,13 +47,17 @@ for (const [name, run] of Object.entries(calls)) {
       (value) => value === error
     );
   });
+
   test(`${name}: equal seeded sources produce equal result sequences`, () => {
     const a = seeded(1487),
       b = seeded(1487);
+
     const first = Array.from({ length: 20 }, () => run(a));
     const second = Array.from({ length: 20 }, () => run(b));
+
     assert.deepEqual(first, second);
   });
+
   test(`${name}: defaults to Math.random and does not cache a global replacement`, (t) => {
     let draws = 0;
     t.mock.method(Math, 'random', () => {
@@ -62,6 +67,7 @@ for (const [name, run] of Object.entries(calls)) {
     assert.doesNotThrow(() => run(undefined));
     assert(draws > 0);
   });
+
   test(`${name}: an explicit source is independent of the global source`, (t) => {
     t.mock.method(Math, 'random', () => {
       throw new Error('Unexpected global source');

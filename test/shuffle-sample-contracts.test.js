@@ -186,7 +186,9 @@ test('shuffleInPlace: rejected proxy writes stop after previously successful wri
   let writes = 0;
   const input = new Proxy(values, {
     set(target, key, value) {
-      if (++writes === 2) return false;
+      if (++writes === 2) {
+        return false;
+      }
       return Reflect.set(target, key, value);
     }
   });
@@ -218,7 +220,9 @@ for (const [name, operation] of [
       assert.throws(
         () =>
           operation(input, () => {
-            if (calls++ < position) return draws[calls - 1];
+            if (calls++ < position) {
+              return draws[calls - 1];
+            }
             atFailure = input.slice();
             throw failure;
           }),
@@ -299,7 +303,9 @@ for (const [name, operation] of [
 test('sample: excessive counts on arrays fail before indexed values or the source are read', () => {
   const input = new Proxy(['a', 'b'], {
     get(target, key) {
-      if (key === 'length') return target.length;
+      if (key === 'length') {
+        return target.length;
+      }
       throw new Error('A rejected sample must not inspect indexed entries');
     }
   });

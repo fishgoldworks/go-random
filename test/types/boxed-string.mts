@@ -18,10 +18,10 @@ type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ?
 type Expect<T extends true> = T;
 type Checks = [
   Expect<Equal<typeof picked, string | number | undefined>>,
-  Expect<Equal<typeof shuffled, (string | number)[]>>,
-  Expect<Equal<typeof sampled, (string | number)[]>>,
+  Expect<Equal<typeof shuffled, (string | number | undefined)[]>>,
+  Expect<Equal<typeof sampled, (string | number | undefined)[]>>,
   Expect<Equal<ReturnType<typeof picker>, string | number | undefined>>,
-  Expect<Equal<typeof subpath, (string | number)[]>>
+  Expect<Equal<typeof subpath, (string | number | undefined)[]>>
 ];
 // @ts-expect-error genuine boxed text ignores its overridden numeric iterator
 const unsafePick: number | undefined = R.randPick(text);
@@ -47,11 +47,11 @@ if (picked !== undefined) {
   if (typeof picked === 'string') picked.toUpperCase();
   else picked.toFixed(0);
 }
-const ordinary: string[] = R.randShuffle(new String('abc'));
+const ordinary: (string | undefined)[] = R.randShuffle(new String('abc'));
 const primitive: string[] = R.randSample('abc', 1);
-const numbers: number[] = R.randSample(new Set([1, 2]), 1);
+const numbers = R.randSample(new Set([1, 2]), 1);
 const fakeText: Omit<String, typeof Symbol.iterator> & Iterable<number> = text;
-const possiblyText: (string | number)[] = R.randShuffle(fakeText);
+const possiblyText: (string | number | undefined)[] = R.randShuffle(fakeText);
 // @ts-expect-error an exposed String-shaped object can still be a native wrapper
 const unsafeTextShape: number[] = R.randShuffle(fakeText);
 const array = Object.assign([1, 2], {

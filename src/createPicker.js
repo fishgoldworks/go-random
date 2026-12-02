@@ -22,15 +22,15 @@ var sampleInteger = require('./utils/sampleInteger.js');
  * record.
  * @param {Array|Object|null} [ratios] Positional or named weights; omitted or `null` means
  * equal weighting.
- * @param {function(): number} [random=Math.random] A non-cryptographic source returning a
+ * @param {function(): number} [random=Math.random] A source returning a
  * primitive finite number in `[0, 1)`.
  * @returns {function(): *} A zero-argument picker. Calling it returns a selected item, or
- * `undefined` when nothing is selectable or a hole is selected.
+ * `undefined` when nothing is selectable or an indexed position has no value.
  * @throws {TypeError} At construction for invalid source types, malformed Unicode or
  * invalid weights; later draws reject non-number source results.
  * @throws {RangeError} At construction for invalid array-like lengths, misaligned or extra
  * weights; later draws can reject invalid source values or repeated rejected candidates.
- * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#createpickercollection-ratios-random
+ * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#createpickercollection-ratios-random
  * @example
  * const pickColour = createPicker(["red", "blue"]);
  * pickColour();                                                  // => "red" or "blue"

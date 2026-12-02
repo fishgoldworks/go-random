@@ -344,7 +344,9 @@ test('picker lifecycle: reentrant source calls cannot overwrite the outer weight
   let nested = false;
   let nestedResult;
   const pick = R.createPicker(['a', 'b'], [1, 1], () => {
-    if (nested) return 0.75;
+    if (nested) {
+      return 0.75;
+    }
     nested = true;
     try {
       nestedResult = pick();

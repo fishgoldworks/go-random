@@ -12,26 +12,32 @@ function summary(totals = {}) {
       totalFunctionCount: 1,
       coveredFunctionCount: 1,
       totalBranchCount: 1000,
-      coveredBranchCount: 997,
+      coveredBranchCount: 1000,
       coveredLinePercent: 100,
       coveredFunctionPercent: 100,
-      coveredBranchPercent: 99.7,
+      coveredBranchPercent: 100,
       ...totals
     }
   };
 }
 
-test('coverage gate uses counts even when rounded percentages meet the floor', () => {
-  assert.throws(() => checkCoverage(summary({ totalBranchCount: 998, coveredBranchCount: 995 })), /branch coverage/i);
+test('coverage gate requires exact branch counts even when the reported percentage is 100', () => {
+  assert.throws(
+    () => checkCoverage(summary({ totalBranchCount: 100000, coveredBranchCount: 99999 })),
+    /branch coverage 99999\/100000 is below 100%/i
+  );
   assert.doesNotThrow(() => checkCoverage(summary({ coveredBranchPercent: 0 })));
 });
 
-test('coverage gate compares large safe counts without product rounding', () => {
+test('coverage gate compares large safe branch counts exactly', () => {
   assert.doesNotThrow(() =>
-    checkCoverage(summary({ totalBranchCount: 9007199254740991, coveredBranchCount: 8980177656976769 }))
+    checkCoverage(summary({ totalBranchCount: Number.MAX_SAFE_INTEGER, coveredBranchCount: Number.MAX_SAFE_INTEGER }))
   );
   assert.throws(
-    () => checkCoverage(summary({ totalBranchCount: 9007199254740991, coveredBranchCount: 8980177656976768 })),
+    () =>
+      checkCoverage(
+        summary({ totalBranchCount: Number.MAX_SAFE_INTEGER, coveredBranchCount: Number.MAX_SAFE_INTEGER - 1 })
+      ),
     /branch coverage/i
   );
 });

@@ -144,7 +144,9 @@ test('report write failure removes the workspace and preserves caller source', (
 async function waitFor(predicate, description) {
   const deadline = Date.now() + 5000;
   while (Date.now() < deadline) {
-    if (predicate()) return;
+    if (predicate()) {
+      return;
+    }
     await delay(20);
   }
   assert.fail(description);

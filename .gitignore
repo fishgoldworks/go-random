@@ -9,6 +9,7 @@ node_modules/
 .tmp/
 /.build-backup-*/
 /.build-stage-*/
+temp/
 
 # Coverage and local test results
 /coverage/

@@ -28,20 +28,24 @@ function parseBlocks(text) {
 }
 function headings(prose) {
   const seen = new Map(),
-    anchors = new Set();
-  for (const match of prose.matchAll(/^#{1,6} +(.+?)\s*#*$/gm)) {
-    const base = match[1]
+    anchors = new Set(),
+    sections = [];
+  for (const [, marker, heading] of prose.matchAll(/^(#{1,6}) +(.+?)\s*#*$/gm)) {
+    const base = heading
       .toLowerCase()
       .replace(/[^\p{L}\p{N}\s_-]/gu, '')
       .replace(/ /g, '-');
     let slug = base,
       suffix = 0;
     while (anchors.has(slug)) slug = base + '-' + ++suffix;
-    const title = match[1].replace(/^`|`$/g, '');
+    const title = heading.replace(/^`|`$/g, '');
     seen.set(title, (seen.get(title) || 0) + 1);
     anchors.add(slug);
+    sections.push({ level: marker.length, title, anchor: slug });
   }
-  return { seen, anchors };
+  // Explicit Markdown anchors do not affect generated heading slugs.
+  for (const [, anchor] of prose.matchAll(/^<a name="([\w-]+)"(?: id="\1")?><\/a>$/gm)) anchors.add(anchor);
+  return { seen, anchors, sections };
 }
 function localFile(root, specifier) {
   const file = path.resolve(root, specifier);
@@ -206,11 +210,14 @@ async function checkReadme(text, options = {}) {
       assert.equal(typeof api[name], 'function', `Missing public function ${name}`);
     } else assert(Object.hasOwn(api, name), `Missing public constant ${name}`);
   }
-  const documentedAliases = [...prose.matchAll(/^\| `([^`]+)` \| \[([^\]]+)\]\(#([^)]+)\) \|$/gm)]
-    .map((match) => [match[1], match[2], match[3]])
+  const documentedAliases = [...prose.matchAll(/^\| \[`(\w+)`\]\(#([^)]+)\) \| \[`(\w+)`\]\(#([^)]+)\) \|$/gm)]
+    .map((match) => match.slice(1))
     .sort();
   const expectedAliases = Object.entries(aliases)
-    .map(([alias, name]) => [alias, name, slug(signatures.get(name))])
+    .map(([alias, name]) => {
+      const anchor = slug(signatures.get(name));
+      return [alias, anchor, name, anchor];
+    })
     .sort();
   assert.deepEqual(documentedAliases, expectedAliases, 'README: incomplete or incorrect alias mapping table');
   for (const [alias, name] of Object.entries(aliases)) {
@@ -228,9 +235,9 @@ async function checkReadme(text, options = {}) {
     for (const [, target] of contents.matchAll(/\]\(([^)]+)\)/g)) {
       assert(target.startsWith('#'), file + ': Contents must link within the current document: ' + target);
     }
-    for (const match of document.prose.matchAll(/^## (.+)$/gm))
-      if (match[1] !== 'Contents')
-        assert(contents.includes('](#' + slug(match[1]) + ')'), file + ': Contents must link ' + match[1]);
+    for (const { level, title, anchor } of headings(document.prose).sections)
+      if (level === 2 && title !== 'Contents')
+        assert(contents.includes('](#' + anchor + ')'), file + ': Contents must link ' + title);
   }
   const introduction = text.split('## Contents\n')[0];
   assert.match(introduction, /\*\*\[View full API documentation\]\(docs\/API\.md\)\*\*/);
@@ -238,13 +245,28 @@ async function checkReadme(text, options = {}) {
   const summary = documents[0][1].prose.split('## API summary\n')[1]?.split('\n## Behaviour')[0];
   assert(summary?.includes('| API | Description | Returns |'), 'README: missing API summary schema');
   assert.match(summary, /\*\*\[full API documentation\]\(docs\/API\.md\)\*\*/);
+  const generatorSections = summary.split('\n### Random generator methods\n');
+  assert.equal(generatorSections.length, 2, 'README: missing or duplicate generator method index');
+  const [beforeMethods, remainingSummary] = generatorSections;
+  const nextHeading = remainingSummary.indexOf('\n### ');
+  assert(nextHeading > 0, 'README: missing API group after the generator index');
+  const methodTableStart = remainingSummary.indexOf('\n| Generator method | Standalone function reference |');
+  assert(methodTableStart >= 0 && methodTableStart < nextHeading, 'README: missing generator method table');
+  const factorySummary = remainingSummary.slice(0, methodTableStart);
+  assert.match(
+    factorySummary,
+    /^\| \[\x60createRandom\(/m,
+    'README: expected createRandom above the generator method table'
+  );
+  const generatorIndex = remainingSummary.slice(methodTableStart, nextHeading);
+  const contractSummary = beforeMethods + factorySummary + remainingSummary.slice(nextHeading);
   for (const name of [...functions, ...constants]) {
     assert(
-      summary.includes('[\x60' + name + (functions.includes(name) ? '(' : '\x60]')),
+      contractSummary.includes('| [\x60' + name + (functions.includes(name) ? '(' : '\x60]')),
       'README: missing API summary entry ' + name
     );
     assert(
-      summary.includes('](docs/API.md#' + slug(signatures.get(name) || name) + ')'),
+      contractSummary.includes('](docs/API.md#' + slug(signatures.get(name) || name) + ')'),
       'README: missing signature summary link ' + name
     );
     if (functions.includes(name)) {
@@ -253,18 +275,39 @@ async function checkReadme(text, options = {}) {
       assert(section.includes('**Returns:**'), 'README: missing return contract ' + name);
     }
   }
-  for (const alias of Object.keys(aliases))
-    assert(summary.includes('[\x60' + alias + '\x60]'), 'README: missing alias summary ' + alias);
+  assert.match(
+    documents[0][1].prose,
+    /\]\(docs\/API\.md#namespace-aliases\)/,
+    'README: missing namespace alias reference'
+  );
   for (const name of constants)
-    assert(summary.includes('[\x60randStr.' + name + '\x60]'), 'README: missing attached constant ' + name);
-  // A local namespace name is not part of the API. Accept canonical names
-  // or their real aliases, but require every bound method in its own section.
-  const boundSummary = summary.split('**Source-bound methods**')[1]?.split('**Constants**')[0] || '';
-  const boundMethods = new Set([...boundSummary.matchAll(/\[\x60[A-Za-z_$][\w$]*\.(\w+)\(/g)].map((match) => match[1]));
-  const boundAliases = new Map(Object.entries(aliases).map(([alias, name]) => [name, alias]));
-  for (const name of functions.filter((name) => name !== 'createRandom'))
-    assert(boundMethods.has(name) || boundMethods.has(boundAliases.get(name)), 'README: missing bound method ' + name);
-  assert(summary.includes('[\x60picker()\x60]'), 'README: missing picker call form');
+    assert(contractSummary.includes('[\x60randStr.' + name + '\x60]'), 'README: missing attached constant ' + name);
+
+  const pendingCalls = new Set(
+    [...contractSummary.matchAll(/^\| \[`((\w+)\([^`\n]*\))`\]\(docs\/API\.md#[^)]+\) \|/gm)]
+      .filter(([, , name]) => name !== 'createRandom' && functions.includes(name))
+      .map(([, call]) => call)
+  );
+  const methodRows =
+    /^\| `[A-Za-z_$][\w$]*\.(\w+)\(([^)`]*)\)` \| \[`(\w+)\(([^)`]*)\)`\]\(docs\/API\.md#([^)]+)\) \|$/gm;
+  for (const [, method, args, name, standaloneArgs, anchor] of generatorIndex.matchAll(methodRows)) {
+    // The example variable may change. The method and standalone signature must still correspond.
+    assert.equal(
+      Object.hasOwn(aliases, method) ? aliases[method] : method,
+      name,
+      'README: incorrect generator method ' + method
+    );
+    assert.equal(
+      args,
+      standaloneArgs.replace(/(?:^|, )random\?$/, ''),
+      'README: incorrect generator arguments for ' + method
+    );
+    assert.equal(anchor, slug(signatures.get(name) || name), 'README: incorrect generator link for ' + name);
+    const call = name + '(' + standaloneArgs + ')';
+    assert(pendingCalls.delete(call), 'README: unexpected or duplicate generator call ' + call);
+  }
+  assert.equal(pendingCalls.size, 0, 'README: missing generator call ' + [...pendingCalls].join(', '));
+  assert(contractSummary.includes('[\x60picker()\x60]'), 'README: missing picker call form');
   const result = {
     functions: functions.length,
     aliases: expectedAliases.length,
@@ -283,6 +326,11 @@ async function checkReadme(text, options = {}) {
   for (const [documentFile, document] of documents)
     for (const match of document.prose.matchAll(/\]\(([^\s)]+)(?:\s+"[^"]*")?\)/g)) {
       const target = match[1];
+      if (target.startsWith('https://cdn.jsdelivr.net/npm/')) {
+        const prefix = 'https://cdn.jsdelivr.net/npm/' + manifest.name + '@' + manifest.version + '/';
+        assert(target.startsWith(prefix), 'README: CDN link must use the candidate name and version');
+        localFile(root, target.slice(prefix.length));
+      }
       if (target.startsWith('#')) {
         assert(
           headings(document.prose).anchors.has(decodeURIComponent(target.slice(1))),
@@ -424,7 +472,9 @@ async function checkReadme(text, options = {}) {
         const src = script[1].match(/\bsrc=["']([^"']+)["']/)?.[1];
         const isModule = /\btype=["']module["']/.test(script[1]);
         if (src) {
-          const file = localFile(root, src);
+          const metadata = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+          const cdnPrefix = 'https://cdn.jsdelivr.net/npm/' + metadata.name + '@' + metadata.version + '/';
+          const file = localFile(root, src.startsWith(cdnPrefix) ? src.slice(cdnPrefix.length) : src);
           assert(!isModule, `${filename}: external module examples need an explicit consumer check`);
           vm.runInContext(fs.readFileSync(file, 'utf8'), scope, { filename: src, timeout: 2000 });
         }

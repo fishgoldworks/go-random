@@ -46,9 +46,11 @@ test('randDate: inclusive endpoints and reversed bounds are supported', () => {
   assert.equal(R.randDate(100, 107, () => nearOne).getTime(), 107);
   assert.equal(R.randDate(107, 100, () => 0).getTime(), 100);
 });
+
 test('randDate: fractional timestamps follow Date truncation', () => {
   assert.equal(R.randDate(1.9, 1.9, noRandom).getTime(), 1);
 });
+
 test('randDate: original Date objects are not mutated', () => {
   const a = new Date(100),
     b = new Date(107);

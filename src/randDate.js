@@ -13,13 +13,13 @@ var expectValidDate = require('./utils/expectValidDate.js');
  * @param {Date|number|string|boolean|null} [min=0] The inclusive lower date/time bound.
  * @param {Date|number|string|boolean|null} [max=Date.now()] The inclusive upper date/time
  * bound.
- * @param {function(): number} [random=Math.random] A non-cryptographic source returning a
+ * @param {function(): number} [random=Math.random] A source returning a
  * primitive finite number in `[0, 1)`.
  * @returns {Date} A new valid `Date` within the inclusive timestamp interval.
  * @throws {TypeError} For invalid dates or invalid source types/results; errors from date
  * conversion propagate.
  * @throws {RangeError} For invalid draws or repeated rejected integer candidates.
- * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randdatemin-max-random
+ * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randdatemin-max-random
  * @example
  * randDate();                                              // => between the epoch and now
  * randDate(1000);                                          // => between timestamps 0 and 1000 ms

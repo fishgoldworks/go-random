@@ -81,10 +81,13 @@ test('candidate reuse rejects a changed tarball against its recorded digest', ()
 for (const extra of [
   { path: 'package/unexpected-symlink', type: 'SymbolicLink', linkpath: 'index.js' },
   { path: 'package/unexpected-hardlink', type: 'Link', linkpath: 'package/index.js' },
+  { path: 'package/unexpected-link-field', type: 'File', linkpath: 'index.js' },
   { path: 'package/index.js', type: 'File' },
   { path: 'outside/file.js', type: 'File' },
+  { path: 'package/windows\\separator.js', type: 'File' },
   { path: 'package/unused/', type: 'Directory' },
-  { path: 'package/unexpected-fifo', type: 'FIFO' }
+  { path: 'package/unexpected-fifo', type: 'FIFO' },
+  { path: 'package/unexpected-volume', type: 'TapeVolumeHeader' }
 ])
   test('raw archive inspection rejects ' + extra.path + ' (' + extra.type + ')', () => {
     const { Header } = require('tar'),

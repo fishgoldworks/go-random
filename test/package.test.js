@@ -40,13 +40,15 @@ test('package: the documented functions and constants are exported', () => {
   );
   for (const name of functions) assert.equal(typeof R[name], 'function');
 });
+
 test('package: main resolves and no nonexistent ESM entry is advertised', () => {
   const root = path.join(__dirname, '..');
   const metadata = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   assert(fs.existsSync(path.join(root, metadata.main)));
   if (metadata.module) assert(fs.existsSync(path.join(root, metadata.module)));
-  assert.equal(metadata.engines.node, '>=8');
+  assert.equal(require('../scripts/package-layout.js').consumerEngines.node, '>=8');
 });
+
 test('package: manifest and lockfile agree on package identity and direct dependencies', () => {
   const root = path.join(__dirname, '..');
   const metadata = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));

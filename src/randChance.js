@@ -9,14 +9,14 @@ var randomUnit = require('./utils/randomUnit.js');
  * compare one draw with the threshold.
  *
  * @param {number} probability The required probability in `[0, 1]`.
- * @param {function(): number} [random=Math.random] A non-cryptographic source returning a
+ * @param {function(): number} [random=Math.random] A source returning a
  * primitive finite number in `[0, 1)`.
  * @returns {boolean} `true` for probability `1` or a draw below `probability`; otherwise
  * `false`.
  * @throws {TypeError} For a non-number probability or invalid source types/results.
  * @throws {RangeError} For a probability outside `[0, 1]`, `NaN`, infinities or invalid
  * source draws.
- * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randchanceprobability-random
+ * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randchanceprobability-random
  * @example
  * randChance(0.2);                                 // => true with approximately 20% probability
  * randChance(0);                                   // => false

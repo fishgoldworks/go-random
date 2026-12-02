@@ -56,7 +56,9 @@ try {
   assert.equal(reached.size, 4);
   const bytes = [...reached].reduce((sum, file) => sum + fs.statSync(file).size, 0);
   console.log(
-    'All ' + functions.length + ' public subpaths and legacy aliases passed; private helpers are encapsulated.'
+    'All ' +
+      functions.length +
+      ' canonical subpaths and legacy paths passed. Namespace aliases stay on the root object.'
   );
   console.log(
     'randInt ESM dependency graph: ' +

@@ -7,17 +7,13 @@ export default [
     ignores: [
       'node_modules/**',
       'package/**',
-      'dist/**',
-      'esm/**',
-      'es/**',
       'coverage/**',
       'artifacts/**',
-      'vendor/**',
-      '.tmp/**',
-      '.yarn/**',
+      '**/.tmp/**',
+      '**/temp/**',
       'nbproject/**',
-      '.build-*/**',
-      '.package-*/**',
+      '.build-backup-*/**',
+      '.build-stage-*/**',
       '**/*.min.js',
       '**/*.map'
     ]

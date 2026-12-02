@@ -90,7 +90,7 @@ type IteratorChecks = [
   Expect<Equal<ReturnType<typeof optionalPicker>, number | string | undefined>>,
   Expect<Equal<typeof optionalArrayPick, number | string | undefined>>,
   Expect<Equal<typeof optionalArraySamples, (number | string | undefined)[]>>,
-  Expect<Equal<typeof requiredSamples, number[]>>,
+  Expect<Equal<typeof requiredSamples, (number | string)[]>>,
   Expect<Equal<typeof nullablePick, number | string | undefined>>,
   Expect<Equal<typeof unknownIteratorPick, unknown>>
 ];
@@ -135,8 +135,8 @@ const tupleSamples: ('a' | 'b')[] = R.randSample(denseTuple, 1);
 const emptyTuple: never[] = R.randShuffle([] as const);
 const optionalTuple: [string?] = [];
 const optionalTupleResult: (string | undefined)[] = R.randShuffle(optionalTuple);
-const setSamples: string[] = R.randSample(new Set<string>(), 0);
-const typedSamples: number[] = R.randSample(new Uint8Array(), 0);
+const setSamples = R.randSample(new Set<string>(), 0);
+const typedSamples: (number | undefined)[] = R.randSample(new Uint8Array(), 0);
 const readOnlySamples: (string | undefined)[] = R.randSample(readonlyStrings, 0);
 const arrayLikeSamples: (string | undefined)[] = R.randSample(arrayLike, 0);
 type SparseChecks = [

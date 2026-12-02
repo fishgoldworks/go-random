@@ -39,6 +39,7 @@ test('minify: compresses expressions and mangles local identifiers', () => {
   assert.equal(scope.result, 8);
   assert(code.length < source.length * 0.6, 'Expected actual compression and local identifier mangling');
 });
+
 test('minify: preserves function names and getter effects', () => {
   const source =
     'function publicFunctionName() {} var reads = 0; var o = {get value() { reads++; return 1; }}; o.value; result = [publicFunctionName.name, reads];';
@@ -46,4 +47,27 @@ test('minify: preserves function names and getter effects', () => {
   const scope = {};
   vm.runInNewContext(code, scope);
   assert.deepEqual(Array.from(scope.result), ['publicFunctionName', 1]);
+});
+
+test('minify: composes a build map through to separate authored sources', () => {
+  const sourceMap = {
+    version: 3,
+    file: 'sample.js',
+    sources: ['../src/first.js', '../src/second.js'],
+    sourcesContent: ['\n\nfirst();', '\nsecond();'],
+    names: [],
+    mappings: 'AAEA;ACDA'
+  };
+  const { code, map } = minify('first();\nsecond();\n', 'sample.js', '', sourceMap);
+  assert.deepEqual(map.sources, sourceMap.sources);
+  assert.deepEqual(map.sourcesContent, sourceMap.sourcesContent);
+  const mappings = [...require('typescript').decodeMappings(map.mappings)];
+  for (const [index, name] of ['first', 'second'].entries()) {
+    const column = code.indexOf(name);
+    const mapping = mappings.find((entry) => entry.generatedLine === 0 && entry.generatedCharacter === column);
+    assert.ok(mapping, 'Missing mapping for ' + name);
+    assert.equal(mapping.sourceIndex, index);
+    assert.equal(mapping.sourceLine, index === 0 ? 2 : 1);
+    assert.equal(mapping.sourceCharacter, 0);
+  }
 });

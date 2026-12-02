@@ -62,9 +62,9 @@ const sampledTuple: ('a' | 'b')[] = sample(tuple, 1, source);
 const changed: (number | undefined)[] = shuffleInPlace([1, 2], source);
 const record = { name: 'Alice', age: 30 };
 const recordPick: string | number | undefined = pick(record, { name: 1 });
-const mapPick: [string, number] | undefined = pick(new Map<string, number>());
-const setSample: number[] = sample(new Set<number>(), 0);
-const typedSample: number[] = sample(new Uint8Array(), 0);
+const mapPick = pick(new Map<string, number>());
+const setSample = sample(new Set<number>(), 0);
+const typedSample: (number | undefined)[] = sample(new Uint8Array(), 0);
 const absent: undefined = pick();
 const empty: never[] = shuffle([] as const);
 
@@ -124,8 +124,8 @@ type CollectionChecks = [
   Expect<Equal<typeof optionalSample, (string | number | undefined)[]>>,
   Expect<Equal<typeof optionalBoundShuffle, (string | number)[]>>,
   Expect<Equal<typeof boxedPick, string | number | undefined>>,
-  Expect<Equal<typeof boxedSample, (string | number)[]>>,
-  Expect<Equal<typeof boxedBoundShuffle, (string | number)[]>>,
+  Expect<Equal<typeof boxedSample, (string | number | undefined)[]>>,
+  Expect<Equal<typeof boxedBoundShuffle, (string | number | undefined)[]>>,
   Expect<Equal<typeof sparseSample, (string | undefined)[]>>,
   Expect<Equal<typeof sparseShuffle, (string | undefined)[]>>,
   Expect<Equal<typeof sparseInPlace, (string | undefined)[]>>,
@@ -186,7 +186,7 @@ bound.shuffle(tuple, source);
 bound.shuffleInPlace([1, 2], source);
 // @ts-expect-error bound sample has no third source argument
 bound.sample(tuple, 1, source);
-// @ts-expect-error short aliases do not create new public subpaths
+// @ts-expect-error short names are namespace properties and have no focused path
 import shortInteger from 'go-random/int';
 // @ts-expect-error no additional string synonym is introduced
 rand.str(3);

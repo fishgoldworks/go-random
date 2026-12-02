@@ -5,20 +5,61 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { test } = require('node:test');
+
+test('shared README conventions apply to the template and generated README', () => {
+  const check = require('../../scripts/lib/check-library-readme.cjs');
+  check.checkRepository(path.resolve(__dirname, '../..'));
+  for (const file of ['scripts/README.template.md', 'README.md']) {
+    const markdown = fs.readFileSync(path.resolve(__dirname, '../..', file), 'utf8');
+    check(markdown, file);
+    assert.throws(
+      () => check(markdown.replace('Licensed under the [MIT licence](LICENSE.md).', '[MIT](LICENSE.md).'), file),
+      /Licence sentence/
+    );
+    if (file === 'README.md') {
+      assert.throws(
+        () => check(markdown.replace('- **Licence:** [MIT]', '- **Licence:** [{{LICENSE}}]'), file),
+        /project information/
+      );
+    }
+    const tasks =
+      markdown.match(/^## Common tasks\r?\n[\s\S]*?(?=^## )/m)?.[0] ||
+      '## Common tasks\n\nSee the [API summary](#api-summary) for available operations.\n\n';
+    const withoutTasks = markdown.replace(tasks, '').replace(/^- \[Common tasks\]\(#common-tasks\)\r?\n/m, '');
+    const taskNavigation = withoutTasks.replace(
+      '- [Usage](#usage)',
+      '- [Usage](#usage)\n- [Common tasks](#common-tasks)'
+    );
+    check(taskNavigation.replace('## API summary', tasks + '## API summary'), file);
+    assert.throws(
+      () => check(taskNavigation.replace('## Behaviour', tasks + '## Behaviour'), file),
+      /out-of-order section heading Common tasks/
+    );
+    assert.throws(
+      () => check(markdown.replace('## Behaviour', '## Behaviour\n\n```javascript\nrandInt(3);\n```'), file),
+      /Behaviour must link to executable examples/
+    );
+  }
+});
+
 test('docs regenerates metadata and headings; checking stale output never writes', () => {
-  const owner = path.join(__dirname, 'docs.js');
+  const owner = path.join(__dirname, '../../scripts/docs.js');
   assert.ok(fs.existsSync(owner), 'A real documentation generator is required');
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'library-docs-'));
   try {
     fs.mkdirSync(path.join(root, 'scripts'));
     fs.copyFileSync(owner, path.join(root, 'scripts/docs.js'));
+    fs.copyFileSync(
+      path.join(__dirname, '../../scripts/package-layout.js'),
+      path.join(root, 'scripts/package-layout.js')
+    );
+    fs.copyFileSync(path.join(__dirname, '../../scripts/api.js'), path.join(root, 'scripts/api.js'));
     fs.writeFileSync(
       path.join(root, 'package.json'),
       JSON.stringify({
         name: 'fixture',
         version: '3.2.1',
         license: 'MIT',
-        engines: { node: '>=18' },
         devDependencies: { typescript: '5.8.3' }
       })
     );
@@ -58,7 +99,7 @@ test('docs regenerates metadata and headings; checking stale output never writes
 });
 
 test('README navigation includes every main section and duplicate-aware anchors', () => {
-  const render = require('./docs.js');
+  const render = require('../../scripts/docs.js');
   const template = [
     '# Fixture',
     '## Contents',
@@ -81,7 +122,7 @@ test('README navigation includes every main section and duplicate-aware anchors'
   ].join('\n');
   const result = render(
     template,
-    { version: '2.0.0', license: 'MIT', engines: { node: '>=22' }, devDependencies: { typescript: '5.8.3' } },
+    { version: '2.0.0', license: 'MIT', devDependencies: { typescript: '5.8.3' } },
     { choose() {} }
   );
   const contents = result.split('## Contents\n')[1].split('\n## Installation')[0];
@@ -101,7 +142,7 @@ test('README navigation includes every main section and duplicate-aware anchors'
 });
 
 test('documentation counts unique callable references without a hard-coded API inventory', () => {
-  const render = require('./docs.js');
+  const render = require('../../scripts/docs.js');
   const choose = () => 1,
     sample = () => 2;
   const result = render(
@@ -109,7 +150,6 @@ test('documentation counts unique callable references without a hard-coded API i
     {
       version: '2.0.0',
       license: 'MIT',
-      engines: { node: '>=22' },
       devDependencies: { typescript: '5.8.3' }
     },
     { choose, pick: choose, sample, BOUND: 2 }
@@ -122,7 +162,10 @@ test('JSDoc examples share declarations within each public function', () => {
   try {
     fs.mkdirSync(path.join(root, 'scripts'));
     fs.mkdirSync(path.join(root, 'src'));
-    fs.copyFileSync(path.join(__dirname, 'check-examples.js'), path.join(root, 'scripts/check-examples.js'));
+    fs.copyFileSync(
+      path.join(__dirname, '../../scripts/check-examples.js'),
+      path.join(root, 'scripts/check-examples.js')
+    );
     fs.writeFileSync(path.join(root, 'scripts/api.js'), 'exports.functions = ["createRandom"];');
     fs.writeFileSync(
       path.join(root, 'index.js'),
@@ -165,9 +208,9 @@ for (const [label, titles, expected] of [
   ['unique titles retain their anchors', ['Usage', 'Examples', 'Limits'], ['usage', 'examples', 'limits']]
 ])
   test('documentation navigation reserves all generated anchors: ' + label, () => {
-    const render = require('./docs.js');
+    const render = require('../../scripts/docs.js');
     const template = ['# Fixture', '## Contents', '{{TOC}}', ...titles.map((title) => '## ' + title)].join('\n');
-    const document = render(template, require('../package.json'), {});
+    const document = render(template, require('../../package.json'), {});
     const actual = [...document.matchAll(/^- \[([^\n]+)\]\(#([^\n)]+)\)$/gm)];
     assert.deepEqual(
       actual.map((match) => match[1]),
@@ -181,10 +224,10 @@ for (const [label, titles, expected] of [
   });
 
 test('documentation navigation reserves headings before Contents and excluded subsections', () => {
-  const render = require('./docs.js');
+  const render = require('../../scripts/docs.js');
   const document = render(
     '# Usage\n### Usage-1\n## Contents\n{{TOC}}\n### Usage-2\n## Usage\n',
-    require('../package.json'),
+    require('../../package.json'),
     {}
   );
   assert.deepEqual(
@@ -194,10 +237,10 @@ test('documentation navigation reserves headings before Contents and excluded su
 });
 
 test('reference navigation avoids suffix collisions across headings and visible subsections', () => {
-  const render = require('./docs.js');
+  const render = require('../../scripts/docs.js');
   const document = render(
     '# Fixture\n## Contents\n{{TOC}}\n## Usage\n### Usage\n### Usage-1\n',
-    require('../package.json'),
+    require('../../package.json'),
     {},
     true
   );
@@ -208,10 +251,10 @@ test('reference navigation avoids suffix collisions across headings and visible 
 });
 
 test('fenced examples do not reserve heading anchors or change navigation', () => {
-  const render = require('./docs.js');
+  const render = require('../../scripts/docs.js');
   const document = render(
     '# Fixture\n{{TOC}}\n## Usage\n```text\n## Usage-1\n```\n~~~text\n## Usage-1\n~~~\n## Usage\n',
-    require('../package.json'),
+    require('../../package.json'),
     {}
   );
   assert.deepEqual(
@@ -226,8 +269,8 @@ for (const [label, source, expected] of [
   ['literal final hash', '## C#', ['- [C#](#c)']]
 ])
   test('documentation navigation uses the rendered heading title: ' + label, () => {
-    const render = require('./docs.js');
-    const document = render('# Fixture\n{{TOC}}\n' + source, require('../package.json'), {});
+    const render = require('../../scripts/docs.js');
+    const document = render('# Fixture\n{{TOC}}\n' + source, require('../../package.json'), {});
     assert.deepEqual(
       document.split('\n').filter((line) => line.startsWith('- [')),
       expected

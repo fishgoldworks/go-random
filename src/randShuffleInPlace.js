@@ -12,13 +12,13 @@ var sampleInteger = require('./utils/sampleInteger.js');
  * iterator is not used. Sparse slots act as `undefined`; swaps may materialise holes.
  *
  * @param {Array} items A writable, non-frozen array.
- * @param {function(): number} [random=Math.random] A non-cryptographic source returning a
+ * @param {function(): number} [random=Math.random] A source returning a
  * primitive finite number in `[0, 1)`.
  * @returns {Array} The supplied array reference after shuffling.
  * @throws {TypeError} For non-arrays, frozen arrays, failed writes or invalid source
  * types/results.
  * @throws {RangeError} For invalid draws or repeated rejected candidates.
- * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randshuffleinplaceitems-random
+ * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randshuffleinplaceitems-random
  * @example
  * randShuffleInPlace(["a", "b", "c"]);                         // => the same array, shuffled
  * randShuffleInPlace(["a", "b"], function () { return 0; });   // => ["b", "a"]

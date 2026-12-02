@@ -23,13 +23,13 @@ var createPicker = require('./createPicker.js');
  * shares its state; separate streams need separate callbacks. Exact sequences and draw
  * counts are not guaranteed across upgrades.
  *
- * @param {function(): number} [random=Math.random] A non-cryptographic source returning a
+ * @param {function(): number} [random=Math.random] A source returning a
  * primitive finite number in `[0, 1)`.
  * @returns {Object} An object containing sampling methods, their aliases and
  * `createPicker()`, all using the captured source.
  * @throws {TypeError} At construction if the source is not a function. Source results and
  * other arguments are validated when the sampling methods need them.
- * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#createrandomrandom
+ * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#createrandomrandom
  * @example
  * const defaults = createRandom();
  * defaults.int(1, 6);                  // => an integer from 1 through 6

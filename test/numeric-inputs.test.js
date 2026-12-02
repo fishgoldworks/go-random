@@ -48,12 +48,14 @@ for (const name of ['randInt', 'randFloat']) {
       (value) => value === error
     );
   });
+
   test(`${name}: no arguments and explicit undefined bounds use defaults`, () => {
     const max = name === 'randInt' ? MAX : Number.MAX_VALUE;
     inRange(R[name](), 0, max, name === 'randInt');
     inRange(R[name](undefined), 0, max, name === 'randInt');
     inRange(R[name](undefined, undefined), 0, max, name === 'randInt');
   });
+
   test(`${name}: true is coerced to one`, () => {
     inRange(R[name](true), 0, 1, name === 'randInt');
   });

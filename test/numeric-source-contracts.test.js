@@ -38,8 +38,12 @@ for (const [name, min, max] of samplingPaths) {
           () =>
             rand.randInt(min, max, () => {
               const index = calls++;
-              if (index < position) return draws[index];
-              if (index === position) return value;
+              if (index < position) {
+                return draws[index];
+              }
+              if (index === position) {
+                return value;
+              }
               throw new Error('Invalid source input was retried rather than rejected');
             }),
           ErrorType
@@ -56,7 +60,9 @@ for (const [name, min, max] of samplingPaths) {
       assert.throws(
         () =>
           rand.randInt(min, max, () => {
-            if (calls++ < position) return draws[calls - 1];
+            if (calls++ < position) {
+              return draws[calls - 1];
+            }
             throw failure;
           }),
         (error) => error === failure
@@ -98,6 +104,7 @@ for (const hook of ['primitive', 'valueOf', 'toString']) {
     inRange(value, 3, 5, true);
     assert.deepEqual(counters, { min: 1, max: 1 });
   });
+
   test(`integer coercion: ${hook} invalid bounds are not converted again for diagnostics`, () => {
     for (const [value, ErrorType] of [
       [NaN, TypeError],

@@ -12,8 +12,9 @@ const { functions, constants, aliases, version } = JSON.parse(process.argv[2]);
     assert.equal(common[alias], common[name]);
     assert.equal(esm.default[alias], esm[name]);
     assert.equal(Object.hasOwn(esm, alias), false, 'Aliases belong to the default API, not named ESM exports');
-    assert.throws(() => require('go-random/' + alias), { code: 'ERR_PACKAGE_PATH_NOT_EXPORTED' });
-    await assert.rejects(import('go-random/' + alias), { code: 'ERR_PACKAGE_PATH_NOT_EXPORTED' });
+    const route = 'go-random/' + alias;
+    assert.throws(() => require(route), { code: 'ERR_PACKAGE_PATH_NOT_EXPORTED' }, route);
+    await assert.rejects(import(route), { code: 'ERR_PACKAGE_PATH_NOT_EXPORTED' }, route);
   }
   const { int, string } = esm.default;
   assert.equal(
@@ -26,6 +27,7 @@ const { functions, constants, aliases, version } = JSON.parse(process.argv[2]);
     for (const route of ['go-random/' + name, 'go-random/src/' + name + '.js']) {
       assert.equal(require(route), common[name]);
       assert.equal((await import(route)).default, esm[name]);
+      assert.equal((await import(route))[name], esm[name]);
     }
   }
   assert.equal(require('go-random/index.js'), common);

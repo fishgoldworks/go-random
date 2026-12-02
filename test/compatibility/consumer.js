@@ -16,6 +16,26 @@ assert.strictEqual(require('go-random/index.js'), R);
 api.functions.forEach(function (name) {
   assert.strictEqual(typeof R[name], 'function', name);
   assert.strictEqual(require('go-random/src/' + name + '.js'), R[name], name);
+  assert.strictEqual(require('go-random/' + name), R[name], name);
+});
+Object.keys(api.aliases).forEach(function (alias) {
+  assert.strictEqual(R[alias], R[api.aliases[alias]], alias);
+  var route = 'go-random/' + alias;
+  var legacy = process.versions.node === '8.0.0';
+  if (legacy && alias === 'index') {
+    // Without package exports, Node 8 resolves this spelling to index.js.
+    assert.strictEqual(require(route), R);
+  } else {
+    assert.throws(
+      function () {
+        require(route);
+      },
+      function (error) {
+        return error.code === (legacy ? 'MODULE_NOT_FOUND' : 'ERR_PACKAGE_PATH_NOT_EXPORTED');
+      },
+      route
+    );
+  }
 });
 var context = { window: {} };
 vm.runInNewContext(fs.readFileSync(contractsPath, 'utf8'), context, { filename: contractsPath });

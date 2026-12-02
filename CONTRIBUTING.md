@@ -1,4 +1,4 @@
-# Development and release checks
+# Contributing
 
 ## Sources and generated files
 
@@ -10,6 +10,13 @@ The small, private root manifest holds canonical metadata and contributor comman
 `scripts/package-layout.js` generates the consumer manifest and all public export
 routes from that metadata and the API inventory.
 
+Build regression suites live in `test/build/` and `test/build.test.js`, with the
+release and development-root packing guards under `test/release/`. The `test:build`
+command owns staging and assembly. The `test:release` command owns candidate,
+packing, verification and root-guard regressions. Documentation suites live in `test/docs/` and run through
+`test:docs`. The public API runner excludes the build assembly suite so source,
+bundle, coverage and installed-package runs retain the same test membership.
+
 Edit the overview in `scripts/README.template.md` and the full reference in
 `scripts/API.template.md`, then run `npm run docs`.
 The generator fills current metadata and builds Contents from all main sections and selected subsections.
@@ -20,18 +27,19 @@ nearby blocks that show related alternatives or the same function, including
 across blank lines. Keep unrelated API sections and unusually wide examples
 independent to avoid excessive padding. Use result-comment column 32 (one-based), increasing it to the smallest even column that leaves at least two spaces after the longest annotated line. Shorten exceptionally wide calls with fixtures or multiline calls. Preserve the `=>` assertions. Prettier is configured; use the existing scoped
 `<!-- prettier-ignore -->` markers for aligned examples and run `npm run format:check`
-(see [Executable code quality](#executable-code-quality)). Use `rand` for namespace and source-bound examples, concise
-namespace methods, and `source` or `rng` for source callbacks. Keep canonical
-named imports and the browser global `Random`; browser examples bind
-`const rand = Random`. The alias mapping uses the inventory in `scripts/api.js`;
+(see [Executable code quality](#executable-code-quality)). Use canonical named root imports for primary ES module examples and destructure the same functions from CommonJS or the browser global [`Random`](docs/API.md#namespace-aliases). Keep namespace aliases as secondary alternatives. Use `rand` for namespace and source-bound examples, and `source` or `rng` for source callbacks. The alias mapping uses the inventory in `scripts/api.js`;
 the documentation count measures distinct functions, not alias properties.
 
-Use Node 22.16.0 or later for contributor commands. CI runs the complete release
-verification on that exact minimum; the ESM test harness requires unflagged
+Use Node.js 22.16.0 or later, excluding Node.js 23, for contributor commands. The lint toolchain does not support Node.js 23.
+The default contributor version is owned by [`.nvmrc`](.nvmrc); select that version
+with your Node version manager before installing dependencies. The release-candidate
+CI job reads the same file and runs complete release verification on the exact
+contributor minimum. Explicit runtime and compiler jobs keep their own selections.
+The ESM test harness requires unflagged
 `require()` support for synchronous ES modules. CommonJS runtime files and UMD
 bundles are checked on Node 8.0.0; they need no compatibility transform or polyfill.
-Native ESM and short export-map paths require Node 14.0.0 or later, or Node 12.17.0+ within 12.x. The Node 22 contributor floor applies to the test harness. Older consumers
-use the root entry or physical `go-random/src/<function>.js` paths. These consumer
+Native ESM requires Node 14.0.0 or later, or Node 12.17.0+ within 12.x. The Node 22 contributor floor applies to the test harness. Older consumers
+use the root entry or `go-random/<function>` subpaths; the physical `go-random/src/<function>.js` paths remain available. These consumer
 paths are unchanged by the generated-package layout. Only the development checkout
 layout changes; its root manifest is not a consumer package.
 
@@ -61,7 +69,7 @@ The consumer baseline remains Node 8.0.0 for CommonJS and UMD, with the separate
 
 The ordinary test suite includes these scenarios through `test/optional-capabilities.test.js`, so coverage, bundle tests, ESM tests and installed-package checks inherit them. Minimum-runtime checks also run the fixture with Node 8.0.0; an explicit `test:package --node` runtime gets compatible-format checks. The real-browser gate runs the same contracts in a fresh iframe per scenario before loading readable/minified UMD and ESM. Child processes assert nonzero counts and do not inherit Node test-runner context.
 
-Simulated API absence establishes those fallback contracts only. It does not prove older browser syntax, loaders or engine semantics; actual Node runtimes and current Chrome/Chromium remain separate verification requirements.
+Simulated API absence establishes those fallback contracts only. It does not prove older browser syntax, loaders or engine semantics; actual Node runtimes and current Chrome, Chromium, Firefox and WebKit remain separate verification requirements.
 
 ## Commands
 
@@ -72,12 +80,22 @@ npm ci
 npm test
 ```
 
+Pass Node test filters after `--`, for example `npm test -- --test-name-pattern=randInt`.
+A filter must select at least one test outcome; no matches fail rather than running
+the full suite. Explicit skips and todos retain their normal reports. The runner
+checks structured harness completion for every selected test file, so a premature
+zero exit cannot approve an unfinished suite. Caller reporters and destinations
+remain separate from this private completion record. Independent child runs clear
+inherited `NODE_TEST_CONTEXT` while retaining API and other environment overrides.
+
 Run the full non-browser gate with `npm run verify`. It builds every format and
 checks documentation, examples, coverage, types, build recovery, tooling, bundles,
 native ESM, a deterministic mutation subset and an installed package.
-`npm run verify:all` adds real Chrome/Chromium checks and requires `NODE8_BIN`
+`npm run verify:all` adds real Chrome and Chromium/Firefox/WebKit checks and requires `NODE8_BIN`
 pointing to Node 8.0.0. Both gates test one exact tarball. They accept an existing
-archive after `--`; supplying a missing file fails before building or packing.
+archive with `--tarball /path/to/package.tgz` after `--`. A positional archive
+remains an alias. Missing, invalid or ambiguous explicit input fails before
+building or packing.
 
 The legacy-consumer CI job selects the single downloaded `artifacts/*.tgz` candidate,
 not a version-specific filename. Missing or ambiguous candidates fail before npm
@@ -86,14 +104,16 @@ is invoked; the runtime executable path stays a separate, quoted argument.
 Useful focused commands are:
 
 - `npm run test:docs`: generated README freshness and executable examples.
-- `npm run coverage`: the public Node suite with source coverage.
+- `npm run coverage`: the public Node suite with 100% line, branch and function
+  coverage required for `index.js` and the maintained JavaScript under `src/`.
 - `npm run test:types`: strict CommonJS and ESM consumer fixtures.
 - `npm run test:build`: staged-build failure and recovery checks.
 - `npm run test:tooling`: validation and build-tool contracts.
 - `npm run test:artifacts`: public tests against both browser bundles.
 - `npm run test:loaders`: native ESM public tests, export paths, isolation and metadata.
 - `npm run pack:package`: fresh build and tarball, with its path and SHA256 digest.
-- `npm run test:package -- /path/to/package.tgz`: that archive's contents and installed consumers.
+- `npm run test:package -- --tarball /path/to/package.tgz`: that archive's contents and installed consumers.
+- `npm run test:release`: packing, provenance, cleanup and release-command regressions.
 - `npm run test:browser -- /path/to/package.tgz`: real-browser checks using that archive.
   Without an archive, this focused command checks local build output.
 
@@ -103,12 +123,21 @@ directory, whose manifest contains no contributor dependencies or lifecycle hook
 Consumer tests never pack. Verification installs the candidate once and supplies
 that location to consumer-dependent checks via `GO_RANDOM_PACKAGE_ROOT`; this
 internal override never changes the build destination. An existing candidate can
-be verified even when `package/` is absent. Verification records the archive's
+be verified even when `package/` is absent. Retained verification first rebuilds
+the current checkout, then compares the complete file inventory and every
+installed byte with that fresh build. Archives inside build-owned `package/`,
+including directory aliases, are rejected before replacement. Verification records the archive's
 SHA256 digest and rejects changes during checks. An adjacent `.sha256` record is
 checked when a candidate is reused.
 
 Release candidates and their digests live in the ignored `/artifacts/` directory.
-Use `npm run pack:package -- --out-dir /path/to/output` for another destination.
+Use `npm run pack:package -- --out-dir /path/to/output` for another destination
+outside build-owned `package/`. Packing disables inherited npm dry-run, validates
+a newly written archive, and prepares its checksum before replacing the previous
+pair. Ordinary replacement failures restore the pair. Failed restoration retains
+and reports recovery files. Post-install cleanup failures report the committed
+output location and fail the command. Primary verification and consumer errors
+are retained alongside cleanup failures.
 Keep disposable logs, benchmark results and investigation archives in a task-owned
 temporary directory. Install a local candidate with `npm install /path/to/package.tgz`.
 For local linking, build first and use `npm link /path/to/go-random/package` in the
@@ -127,14 +156,17 @@ conditional exports and declarations describe both module systems.
 The UMD linker accepts static local modules. Terser compresses expressions and
 mangles local identifiers while preserving function/class names and public
 properties. Getter/proxy effects and browser `document.all` checks remain
-observable; unsafe `typeof` and comparison rewrites are disabled. The source map
-embeds the readable UMD bundle. Checks compare embedded content against the
-packaged file after normalising line endings; a corrupted-content fixture must fail. Minifier syntax and side-effect tests, plus the
-public API suite, exercise the actual output.
+observable; unsafe `typeof` and comparison rewrites are disabled. Readable and
+minified bundles each reference their own source map. TypeScript maps each module
+to the authored `index.js` and `src/` files, assembly offsets preserve those
+positions, and Terser consumes the build map. Both maps embed the original
+packaged sources. Checks validate references, embedded content and representative
+original line/column mappings, with corruption controls for both maps. Minifier
+syntax and side-effect tests, plus the public API suite, exercise the actual output.
 
-The complete build is the only public build mode. Run `npm run docs` after editing
-the README template; the build copies the maintained README and consumer documents
-into the package. It leaves canonical source and documentation untouched.
+The complete build is the only public build mode. It regenerates README/API documentation
+from the canonical templates before copying consumer documents
+into the package. It leaves authored source and templates untouched and regenerates the README/API outputs.
 Generation, bundling, minification and validation run sequentially in a temporary
 sibling directory. The complete `package/` replaces the prior distribution only
 after validation succeeds, removing stale entries from earlier builds. Generation
@@ -166,8 +198,9 @@ fixture can also be served manually.
 
 The browser sandbox is enabled by default. `CHROME_NO_SANDBOX=1` is available for
 trusted, isolated containers that cannot launch sandboxed Chrome. Browser absence
-or failure is an error, not an automatic skip. This harness does not test Firefox
-or WebKit.
+or failure is an error, not an automatic skip. The direct Chrome runner retains its process-cleanup and protocol checks.
+
+`npm run test:browser:engines -- <tarball>` adds Chromium, Firefox and WebKit using pinned JavaScript Playwright. Install the browsers with `npx playwright install chromium firefox webkit` (add `--with-deps` on Linux). The check runs native ESM, readable/minified bundles, fresh optional-capability scenarios and both packaged README examples. It serves the exact installed candidate locally and routes only that candidate’s exact CDN prefix to its own files; this does not assert public CDN availability. Both browser commands are required by `verify:all` and use the same archive.
 
 Browser process errors, malformed CDP replies and pipe failures reject the check
 through its cleanup boundary. The runner waits for the browser to close before
@@ -306,7 +339,7 @@ anchors and local Markdown links. JavaScript examples execute against the public
 package. Exact `=>` literals and expected exceptions are asserted, and imports
 resolve to real exported modules. TypeScript blocks compile with strict checks
 and then execute. HTML scripts execute in isolated VM contexts with the browser
-bundles and real ESM imports; `test:browser` separately runs Chromium.
+bundles and real ESM imports; `test:browser` runs Chrome/Chromium, and `test:browser:engines` exercises Chromium, Firefox and WebKit.
 
 The checker runs trusted repository examples only. It recognises numeric ranges,
 scalar alternatives, selected text alphabets and millisecond Date ranges in
@@ -330,7 +363,7 @@ fixtures target ES2022 to parse bigint literals; emitted consumers target ES2017
 fixture set with NodeNext and Preserve/Bundler using the pinned compiler. Packed
 consumer checks also exercise Node16 and execute emitted default imports, including
 receiver-free and explicitly bound random sources. The
-fixtures import public root/subpaths without inspecting private runtime helpers. See the [coverage map](test-coverage.md)
+fixtures import public root/subpaths without inspecting private runtime helpers. See the [coverage map](docs/test-coverage.md)
 for the tested contracts and limits.
 
 ## CI and release review
@@ -338,14 +371,14 @@ for the tested contracts and limits.
 `.github/workflows/ci.yml` builds and verifies one candidate on Node 22.16.0, the
 minimum contributor runtime, and passes it, with its digest, to
 Node 22/24/26 consumer jobs on Linux and Windows. Those jobs also run the installed
-CommonJS contract matrix on Node 8.0.0. The producer runs Chromium on the same
+CommonJS contract matrix on Node 8.0.0. The producer runs all required browser checks on the same
 candidate and checks that ordinary root packing is rejected. A local run does not establish
 that CI passed. The workflow has read-only repository permission and no publication
 credentials.
 
 Before release:
 
-1. Review the [migration guide](../MIGRATION.md) and supported environments.
+1. Review the [migration guide](docs/migration.md) and supported environments.
 2. Run `npm ci`, set `NODE8_BIN` to Node 8.0.0, then run `npm run verify:all`. Check
    the CI matrix and investigate failures or meaningful mutation survivors. Keep
    the reported tarball and digest together.
@@ -366,8 +399,12 @@ Before release:
 
 ## Executable code quality
 
-Run `npm run lint` and `npm run format:check`; `npm run format` applies the owned formatter configuration. Verification and CI run the read-only checks before the release gate. The [development manifest](../package.json) and [lockfile](../package-lock.json) own the ESLint, TypeScript ESLint, globals and Prettier versions; [ESLint configuration](../eslint.config.mjs) and [Prettier configuration](../.prettierrc.json) own their rules. The pinned tools support the documented contributor runtime; they do not change consumer compatibility.
+Run `npm run lint` and `npm run format:check`; `npm run format` applies the owned formatter configuration. Verification and CI run the read-only checks before the release gate. The [development manifest](package.json) and [lockfile](package-lock.json) own the ESLint, TypeScript ESLint, globals and Prettier versions; [ESLint configuration](eslint.config.mjs) and [Prettier configuration](.prettierrc.json) own their rules. The pinned tools support the documented contributor runtime; they do not change consumer compatibility.
 
 The baseline checks maintained JavaScript, tooling and tests, with explicit module/host environments, and parses TypeScript declarations and consumer fixtures. Compiler checks remain responsible for declaration semantics. Intentional public `any` types, import-equals declarations, structural empty-object types and unused compiler-only bindings retain narrow TypeScript-scope exceptions: changing those contracts solely for lint would alter supported consumers or remove negative cases. JavaScript still checks undefined and unused bindings; caught error bindings remain allowed for old-runtime syntax compatibility. Review these scopes when the related contracts change.
 
-Prettier formats maintained JavaScript/TypeScript, configuration, Markdown and documentation templates. [Formatter exclusions](../.prettierignore) cover generated distributions and documents, dependency/coverage output, locked or vendored data and historical evidence. Scoped `<!-- prettier-ignore -->` comments preserve aligned result examples; canonical documentation generation and executable-example checks still validate their results. Generated files must still pass their artefact freshness checks. No playbook modules or configuration dependency are imported.
+Prettier formats maintained JavaScript/TypeScript, configuration, Markdown and documentation templates. [Formatter exclusions](.prettierignore) cover generated distributions and documents, dependency/coverage output, locked or vendored data and historical evidence. Scoped `<!-- prettier-ignore -->` comments preserve aligned result examples; canonical documentation generation and executable-example checks still validate their results. Generated files must still pass their artefact freshness checks. No playbook modules or configuration dependency are imported.
+
+## Local experiments
+
+Keep disposable experiments in directories named `temp` or `.tmp` at any depth, including `src/temp/`. Git, lint and formatting ignore these directories; coverage and mutation discovery exclude them. The build leaves unused experiments untouched and rejects dependencies imported from them, so local experiments cannot become published runtime files. Keep maintained source and regression fixtures outside these reserved names.

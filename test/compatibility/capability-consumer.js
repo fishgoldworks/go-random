@@ -58,7 +58,9 @@ if (options.mode === 'umd') {
         var specifier = options.installed
           ? 'go-random/' + name
           : toURL(path.join(path.dirname(options.entry), name + '.js')).href;
-        focused[name] = (await load(specifier)).default;
+        var imported = await load(specifier);
+        if (imported[name] !== imported.default) throw new Error('Named/default identity: ' + name);
+        focused[name] = imported.default;
       }
       checked(focused, state);
       checked(await load(options.installed ? 'go-random' : toURL(options.entry).href), state);
@@ -69,7 +71,7 @@ if (options.mode === 'umd') {
     });
   } else {
     options.functions.forEach(function (name) {
-      var entry = options.installed ? 'go-random/src/' + name + '.js' : path.join(options.root, 'src', name + '.js');
+      var entry = options.installed ? 'go-random/' + name : path.join(options.root, 'src', name + '.js');
       focused[name] = freshRequire(entry);
     });
     checked(focused, state);

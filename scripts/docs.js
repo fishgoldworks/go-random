@@ -3,12 +3,15 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { consumerEngines } = require('./package-layout');
+const { aliases } = require('./api.js');
 
 function render(template, metadata, api, reference = false) {
   const fields = {
     VERSION: metadata.version,
+    NAME: metadata.name,
     LICENSE: metadata.license,
-    NODE_RANGE: metadata.engines.node,
+    NODE_RANGE: consumerEngines.node,
     TYPESCRIPT_VERSION: metadata.devDependencies.typescript,
     CALLABLE_COUNT: String(new Set(Object.values(api).filter((value) => typeof value === 'function')).size),
     CONSTANT_COUNT: String(Object.values(api).filter((value) => typeof value !== 'function').length),
@@ -29,6 +32,7 @@ function render(template, metadata, api, reference = false) {
   const links = [];
   let fence;
   let includeContents = false;
+  let inSummary = false;
   for (const line of source.split('\n')) {
     const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
     if (fence) {
@@ -50,6 +54,7 @@ function render(template, metadata, api, reference = false) {
     const level = heading[1].length;
     // Optional closing hashes and surrounding spaces are not heading text.
     const title = heading[2].replace(/[ \t]+#+[ \t]*$/, '').trim();
+    if (level === 2) inSummary = title === 'API summary';
     const slug = title
       .toLowerCase()
       .replace(/[`*]/g, '')
@@ -61,7 +66,7 @@ function render(template, metadata, api, reference = false) {
       suffix = 0;
     while (anchors.has(anchor)) anchor = slug + '-' + ++suffix;
     anchors.add(anchor);
-    if (includeContents && (level === 2 || (reference && level === 3 && !title.startsWith('`')))) {
+    if (includeContents && (level === 2 || (reference && level === 3 && !inSummary && !title.startsWith('`')))) {
       links.push('  '.repeat(level - 2) + '- [' + title + '](#' + anchor + ')');
     }
   }
@@ -69,15 +74,31 @@ function render(template, metadata, api, reference = false) {
 }
 
 function renderDocuments(templates, metadata, api) {
-  const reference = render(templates.API, metadata, api, true);
+  const summarySource = templates.API.replace(/\r\n/g, '\n').split('## API summary\n')[1]?.split(/\n## /)[0] || '';
+  const groups = [...summarySource.matchAll(/^### (.+)\n+([^\n]+)/gm)].map(([, name, header]) => ({
+    name,
+    anchor: '#' + name.toLowerCase().replace(/ /g, '-'),
+    header
+  }));
+  const groupTargets = new Set(groups.map(({ anchor }) => anchor));
+  // The generator method index has its own links. Group navigation lists the shared API tables.
+  const navigation = groups
+    .filter(({ header }) => header === '| API | Description | Returns |' || header === '| API | Description |')
+    .map(({ name, anchor }) => `[${name}](${anchor})`)
+    .join(' · ');
+  const reference = render(templates.API.replace('{{API_GROUP_LINKS}}', navigation), metadata, api, true);
   const summary = reference.split('## API summary\n')[1]?.split('\n## Random generation')[0]?.trim();
   assert.ok(summary && summary.includes('| API | Description | Returns |'), 'Missing API summary');
-  for (const name of Object.keys(api))
+  for (const name of Object.keys(api).filter((name) => !Object.hasOwn(aliases, name)))
     assert.ok(
-      summary.includes('[\x60' + name + '(') || summary.includes('[\x60' + name + '\x60]'),
+      summary.includes('| [\x60' + name + '(') || summary.includes('| [\x60' + name + '\x60]'),
       'Missing API summary entry: ' + name
     );
-  const overview = templates.README.replace('{{API_SUMMARY}}', () => summary.replace(/\]\(#/g, '](docs/API.md#'));
+  const overview = templates.README.replace('{{API_SUMMARY}}', () =>
+    summary.replace(/\]\((#[^)]+)\)/g, (link, target) =>
+      groupTargets.has(target) ? link : '](docs/API.md' + target + ')'
+    )
+  );
   return { 'README.md': render(overview, metadata, api), 'docs/API.md': reference };
 }
 module.exports = render;

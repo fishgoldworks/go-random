@@ -6,7 +6,7 @@ const path = require('node:path');
 const { test } = require('node:test');
 for (const failure of ['generation', 'replace', 'restore', null])
   test(`staged build ${failure || 'success'} preserves complete output`, async () => {
-    const owner = path.join(__dirname, 'lib/build-output.js');
+    const owner = path.join(__dirname, '../../scripts/lib/build-output.js');
     assert.ok(fs.existsSync(owner), 'A staged build owner is required');
     const publish = require(owner);
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'library-build-'));
@@ -69,7 +69,7 @@ for (const failure of ['generation', 'replace', 'restore', null])
 for (const failure of ['generation', 'replacement']) {
   for (const value of [undefined, null, false, 0, '', NaN]) {
     test(`staged build propagates ${failure} rejection ${String(value)}`, async (t) => {
-      const publish = require('./lib/build-output.js');
+      const publish = require('../../scripts/lib/build-output.js');
       const root = fs.mkdtempSync(path.join(os.tmpdir(), 'go-random-build-rejection-'));
       t.after(() => fs.rmSync(root, { recursive: true, force: true }));
       fs.mkdirSync(path.join(root, 'package'));
@@ -91,7 +91,7 @@ for (const failure of ['generation', 'replacement']) {
 }
 
 test('staged build accepts a falsy successful result with no previous output', async (t) => {
-  const publish = require('./lib/build-output.js');
+  const publish = require('../../scripts/lib/build-output.js');
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'go-random-build-first-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   await publish(root, ['package'], async (stage) => {
@@ -104,7 +104,7 @@ test('staged build accepts a falsy successful result with no previous output', a
 });
 
 test('staged build preserves a falsy cause when cleanup also fails', async (t) => {
-  const publish = require('./lib/build-output.js');
+  const publish = require('../../scripts/lib/build-output.js');
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'go-random-build-cleanup-'));
   const remove = fs.rmSync;
   const cleanupError = new Error('injected stage cleanup failure');
@@ -132,7 +132,7 @@ test('staged build preserves a falsy cause when cleanup also fails', async (t) =
 });
 
 test('staged build retains backups and causes after failed restoration of a falsy rejection', async (t) => {
-  const publish = require('./lib/build-output.js');
+  const publish = require('../../scripts/lib/build-output.js');
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'go-random-build-recovery-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   fs.mkdirSync(path.join(root, 'package'));
@@ -159,7 +159,7 @@ test('staged build retains backups and causes after failed restoration of a fals
 });
 
 test('staged build rejects a missing output before replacing any previous output', async (t) => {
-  const publish = require('./lib/build-output.js');
+  const publish = require('../../scripts/lib/build-output.js');
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'go-random-build-missing-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   fs.writeFileSync(path.join(root, 'first'), 'old-first');
@@ -176,7 +176,7 @@ test('staged build rejects a missing output before replacing any previous output
 for (const cleanup of ['stage', 'backup']) {
   for (const previous of [false, true]) {
     test(`staged build reports installed outputs after ${cleanup} cleanup failure, previous=${previous}`, async (t) => {
-      const publish = require('./lib/build-output.js');
+      const publish = require('../../scripts/lib/build-output.js');
       const root = fs.mkdtempSync(path.join(os.tmpdir(), 'go-random-installed-cleanup-'));
       assert.equal(path.dirname(fs.realpathSync(root)), fs.realpathSync(os.tmpdir()));
       const remove = fs.rmSync;

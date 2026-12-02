@@ -31,14 +31,14 @@ function shiftDecimal(value, places) {
  * @param {*} [max=Number.MAX_VALUE] The numerically coercible inclusive upper bound.
  * @param {*} [decimalPlaces] A numerically coercible integer from `0` to `100`; omitted or
  * `null` disables decimal-step sampling.
- * @param {function(): number} [random=Math.random] A non-cryptographic source returning a
+ * @param {function(): number} [random=Math.random] A source returning a
  * primitive finite number in `[0, 1)`.
  * @returns {number} A finite number within the bounds, on a permitted decimal step when
  * precision is supplied.
  * @throws {TypeError} For invalid numeric conversion or invalid source types/results.
  * @throws {RangeError} For non-finite bounds, invalid precision, unsafe scaled bounds, no
  * fitting decimal step, invalid draws or repeated rejections.
- * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randfloatmin-max-decimalplaces-random
+ * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randfloatmin-max-decimalplaces-random
  * @example
  * randFloat(2.3);                                        // => Number between 0 and 2.3
  * randFloat();                                           // => Number from 0 to Number.MAX_VALUE

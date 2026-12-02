@@ -6,12 +6,12 @@ var randomUnit = require('./utils/randomUnit.js');
  * A draw below `0.5` produces `false`; a draw of `0.5` or greater produces `true`. Each
  * call draws once from the source.
  *
- * @param {function(): number} [random=Math.random] A non-cryptographic source returning a
+ * @param {function(): number} [random=Math.random] A source returning a
  * primitive finite number in `[0, 1)`.
  * @returns {boolean} `true` for a draw of at least `0.5`; otherwise `false`.
  * @throws {TypeError} For a non-function source or a non-number source result.
  * @throws {RangeError} For a non-finite source result or a draw outside `[0, 1)`.
- * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randboolrandom
+ * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randboolrandom
  * @example
  * randBool();                              // => true or false
  * randBool(function () { return 0; });     // => false

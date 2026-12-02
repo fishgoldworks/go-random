@@ -10,37 +10,73 @@ permissions:
 
 jobs:
   release-candidate:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 8.0.0
       - name: Keep the exact minimum consumer runtime
         shell: bash
         run: echo "NODE8_BIN=$(node -p process.execPath)" >> "$GITHUB_ENV"
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          # Exercise the exact contributor minimum, not a floating major.
-          node-version: 22.16.0
+          # The default contributor pin also exercises the exact minimum.
+          node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # Build and pack once; installed Node 8, modern Node and Chrome share it.
+      - run: npx playwright install --with-deps chromium firefox webkit
+      # Build and pack once; installed Node consumers and all browser checks share it.
       - run: npm run verify:all
       - name: Reject generated drift
         run: |
           npm run docs
           git diff --exit-code -- README.md docs/API.md
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-candidate
           path: |
             artifacts/*.tgz
             artifacts/*.tgz.sha256
           if-no-files-found: error
+
+  typescript:
+    needs: release-candidate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        typescript: ['4.8.4', '5.8.3']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-candidate
+          path: artifacts
+      - name: Check the transferred candidate digest
+        working-directory: artifacts
+        run: sha256sum --check *.sha256
+      - name: Install the shared candidate and selected compiler
+        shell: bash
+        run: |
+          shopt -s nullglob
+          archives=(artifacts/*.tgz)
+          test "${#archives[@]}" -eq 1
+          npm install --prefix "$RUNNER_TEMP/consumer" --ignore-scripts --no-audit --no-fund --package-lock=false "$PWD/${archives[0]}"
+          npm install --prefix "$RUNNER_TEMP/compiler" --ignore-scripts --no-audit --no-fund --no-save --package-lock=false typescript@${{ matrix.typescript }}
+      - name: Check installed declarations and emitted consumers
+        run: node scripts/test-types-compat.js --compiler "${{ runner.temp }}/compiler/node_modules/typescript/lib/tsc.js" --package "${{ runner.temp }}/consumer/node_modules/go-random"
 
   consumers:
     needs: release-candidate
@@ -52,20 +88,20 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 8.0.0
       - name: Keep the exact minimum consumer runtime
         shell: bash
         run: echo "NODE8_BIN=$(node -p process.execPath)" >> "$GITHUB_ENV"
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ matrix.node }}
           cache: npm
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-candidate
           path: artifacts
@@ -75,7 +111,7 @@ jobs:
         run: |
           archives=(artifacts/*.tgz)
           test "${#archives[@]}" -eq 1
-          npm run test:package -- "${archives[0]}"
+          npm run test:package -- --tarball "${archives[0]}"
 
   legacy-consumers:
     needs: release-candidate
@@ -84,18 +120,18 @@ jobs:
       matrix:
         node: ['12.17.0', '13.0.0', '14.0.0']
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ matrix.node }}
       - run: echo "CONSUMER_NODE=$(node -p process.execPath)" >> "$GITHUB_ENV"
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           cache: npm
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-candidate
           path: artifacts
@@ -109,4 +145,4 @@ jobs:
             echo "Expected exactly one release-candidate archive" >&2
             exit 1
           fi
-          npm run test:package -- "${archives[0]}" --node "$CONSUMER_NODE"
+          npm run test:package -- --tarball "${archives[0]}" --node "$CONSUMER_NODE"

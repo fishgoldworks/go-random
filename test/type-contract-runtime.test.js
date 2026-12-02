@@ -15,6 +15,7 @@ for (const [label, collection] of [
     assert.deepEqual(result.slice().sort(), Object.values(collection).slice().sort());
     assert.deepEqual(R.randSample(collection, result.length, () => 0).sort(), Object.values(collection).sort());
   });
+
   test(`enum record ${label}: source-bound and reusable picker use ordinary-record semantics`, () => {
     const expected = Object.values(collection)[0];
     assert.equal(
@@ -47,6 +48,7 @@ for (const present of [true, false]) {
       [expected]
     );
   });
+
   test(`optional array-like iterator ${present ? 'present' : 'absent'}: iterator wins when callable`, () => {
     const collection = { 0: 'text', length: 1 };
     if (present)

@@ -15,7 +15,9 @@ function commandFromWorkflow() {
   const index = job.findLastIndex((line) => /^ {8}run:/.test(line));
   assert.notEqual(index, -1, 'The legacy-consumer verification step must exist');
   const inline = job[index].replace(/^ {8}run: /, '');
-  if (inline !== '|') return inline;
+  if (inline !== '|') {
+    return inline;
+  }
   const lines = [];
   for (let i = index + 1; i < job.length && /^ {10}/.test(job[i]); i++) lines.push(job[i].slice(10));
   return lines.join('\n');
@@ -38,7 +40,7 @@ function runSelection(archives, npmExit = 0) {
 const fs = require('node:fs');
 const args = process.argv.slice(2);
 fs.writeFileSync(${JSON.stringify(marker)}, JSON.stringify(args));
-if (!fs.existsSync(args[3])) process.exit(72);
+if (!fs.existsSync(args[4])) process.exit(72);
 process.exit(${npmExit});
 `
     );
@@ -61,7 +63,15 @@ for (const version of ['2.0.0', '2.0.1', '2.0.0-rc.1', '3.0.0']) {
     const filename = 'go-random-' + version + '.tgz';
     const result = runSelection([filename]);
     assert.equal(result.status, 0, result.stdout + result.stderr);
-    assert.deepEqual(result.args, ['run', 'test:package', '--', 'artifacts/' + filename, '--node', result.runtime]);
+    assert.deepEqual(result.args, [
+      'run',
+      'test:package',
+      '--',
+      '--tarball',
+      'artifacts/' + filename,
+      '--node',
+      result.runtime
+    ]);
   });
 }
 for (const archives of [[], ['go-random-2.0.0.tgz', 'go-random-2.0.1.tgz']]) {
@@ -74,4 +84,38 @@ for (const archives of [[], ['go-random-2.0.0.tgz', 'go-random-2.0.1.tgz']]) {
 test('legacy consumer CI propagates a consumer-check failure', posix, () => {
   const result = runSelection(['go-random-2.0.0.tgz'], 73);
   assert.equal(result.status, 73, result.stdout + result.stderr);
+});
+
+function immutableAction(reference) {
+  return /^[^/\s]+\/[^@\s]+@[a-f0-9]{40}$/.test(reference);
+}
+
+test('upstream action pin checks distinguish full commits from mutable or abbreviated refs', () => {
+  assert.equal(immutableAction('actions/checkout@' + 'a'.repeat(40)), true);
+  assert.equal(immutableAction('actions/checkout@v7'), false);
+  assert.equal(immutableAction('actions/checkout@main'), false);
+  assert.equal(immutableAction('actions/checkout@abcdef0'), false);
+});
+
+test('every upstream workflow action uses an immutable full commit reference', () => {
+  const workflow = fs.readFileSync(path.join(root, '.github/workflows/ci.yml'), 'utf8');
+  const actions = [...workflow.matchAll(/^\s*- uses: (\S+)/gm)].map((match) => match[1]);
+  assert(actions.length > 0, 'The release workflow must select its upstream actions');
+  for (const action of actions) {
+    assert(immutableAction(action), 'Mutable or incomplete action reference: ' + action);
+  }
+});
+
+test('the candidate job reads the canonical contributor pin without changing its tested floor', () => {
+  const pin = path.join(root, '.nvmrc');
+  assert(fs.existsSync(pin), 'Missing canonical contributor pin .nvmrc');
+  assert.equal(fs.readFileSync(pin, 'utf8').trim(), '22.16.0');
+  const workflow = fs.readFileSync(path.join(root, '.github/workflows/ci.yml'), 'utf8');
+  const candidate = workflow.slice(workflow.indexOf('  release-candidate:'), workflow.indexOf('\n  typescript:'));
+  const selections = [...candidate.matchAll(/- uses: actions\/setup-node@[^\n]+\n([\s\S]*?)(?=\n {6}- |$)/g)];
+  assert.equal(selections.length, 2, 'Capture the consumer minimum before selecting the contributor host');
+  const contributor = selections.at(-1)[1];
+  assert.match(contributor, /node-version-file: \.nvmrc/);
+  assert.doesNotMatch(contributor, /\bnode-version:/);
+  assert.match(candidate, /node-version: 8\.0\.0/);
 });

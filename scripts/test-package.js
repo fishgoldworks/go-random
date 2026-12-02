@@ -6,9 +6,25 @@ const { spawnSync } = require('node:child_process');
 const { installArtifact } = require('./lib/package-artifact.js');
 const root = path.resolve(__dirname, '..');
 const { parseArgs } = require('node:util');
-const { values: options, positionals } = parseArgs({ allowPositionals: true, options: { node: { type: 'string' } } });
-if (positionals.length !== 1) throw new Error('Usage: node scripts/test-package.js <tarball> [--node executable]');
-const artifact = installArtifact(positionals[0]);
+const {
+  values: options,
+  positionals,
+  tokens
+} = parseArgs({
+  allowPositionals: true,
+  tokens: true,
+  options: { tarball: { type: 'string' }, node: { type: 'string' } }
+});
+for (const name of ['tarball', 'node']) {
+  if (tokens.filter((token) => token.kind === 'option' && token.name === name).length > 1)
+    throw new Error('Supply --' + name + ' only once.');
+}
+if (options.tarball !== undefined && positionals.length)
+  throw new Error('Supply one tarball using --tarball <path> or the positional alias.');
+if ((options.tarball === undefined && positionals.length !== 1) || positionals.length > 1)
+  throw new Error('Usage: node scripts/test-package.js --tarball <path> [--node executable] (or <tarball>)');
+if (options.node !== undefined && !options.node.trim()) throw new Error('Supply a nonempty --node executable.');
+const artifact = installArtifact(options.tarball === undefined ? positionals[0] : options.tarball);
 const runtimes = [...new Set([process.execPath, options.node].filter(Boolean))];
 function run(args, { executable = process.execPath, ...options } = {}) {
   const result = spawnSync(executable, args, { cwd: root, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, ...options });
@@ -16,12 +32,20 @@ function run(args, { executable = process.execPath, ...options } = {}) {
   if (result.status !== 0) throw new Error(`Consumer check failed:\n${result.stdout}\n${result.stderr}`);
   return result.stdout;
 }
+let failure,
+  failed = false;
 try {
   const names = artifact.files;
   console.log(`Testing tarball ${artifact.archive}\nSHA256 ${artifact.sha256}`);
   const allowed =
-    /^(?:index\.js|src\/(?:utils\/)?[A-Za-z]+\.js|es\/(?:utils\/)?[A-Za-z]+\.js|es\/package\.json|dist\/go-random(?:\.min)?\.js(?:\.map)?|types\/(?:cjs|esm)\/(?:[A-Za-z]+\.d\.ts|package\.json)|package\.json|README\.md|docs\/API\.md|LICENSE\.md|CHANGELOG\.md|MIGRATION\.md)$/;
+    /^(?:[A-Za-z]+\.(?:js|d\.ts)|src\/(?:utils\/)?[A-Za-z]+\.js|es\/(?:utils\/)?[A-Za-z]+\.js|es\/package\.json|dist\/go-random(?:\.min)?\.js(?:\.map)?|types\/(?:cjs|esm)\/(?:[A-Za-z]+\.d\.ts|package\.json)|package\.json|README\.md|docs\/(?:API|migration)\.md|LICENSE\.md|CHANGELOG\.md)$/;
   for (const name of names) assert.match(name, allowed, 'Unexpected published file: ' + name);
+  const rootEntries = new Set([
+    'index.js',
+    ...require('./api.js').functions.flatMap((name) => [name + '.js', name + '.d.ts'])
+  ]);
+  for (const name of names.filter((name) => !name.includes('/') && /\.(?:js|d\.ts)$/.test(name)))
+    assert(rootEntries.has(name), 'Undeclared root entry: ' + name);
   for (const name of [
     'index.js',
     'package.json',
@@ -29,8 +53,9 @@ try {
     'docs/API.md',
     'LICENSE.md',
     'CHANGELOG.md',
-    'MIGRATION.md',
+    'docs/migration.md',
     'dist/go-random.js',
+    'dist/go-random.js.map',
     'dist/go-random.min.js',
     'dist/go-random.min.js.map'
   ])
@@ -51,6 +76,7 @@ try {
   assert(names.includes('types/cjs/index.d.ts'));
   assert(!names.some((name) => name.startsWith('node_modules/') || name.startsWith('test/') || name.includes('.tmp')));
   const { consumer, installed } = artifact;
+  require('./lib/check-library-readme.cjs').checkPackage(installed);
   const installedMetadata = JSON.parse(fs.readFileSync(path.join(installed, 'package.json'), 'utf8'));
   assert.equal(installedMetadata.version, manifest.version);
   for (const key of ['private', 'scripts', 'devDependencies'])
@@ -60,13 +86,20 @@ try {
     './index.js',
     './package.json',
     './dist/go-random.js',
+    './dist/go-random.js.map',
     './dist/go-random.min.js',
     './dist/go-random.min.js.map'
   ];
   for (const name of require('./api.js').functions) expectedRoutes.push('./' + name, './src/' + name + '.js');
   assert.deepEqual(Object.keys(installedMetadata.exports).sort(), expectedRoutes.sort());
   assert.equal(installedMetadata.license, manifest.license);
-  assert.deepEqual(installedMetadata.engines, manifest.engines);
+  for (const key of ['unpkg', 'jsdelivr', 'sideEffects', 'files'])
+    assert.deepEqual(
+      installedMetadata[key],
+      require('./package-layout.js').consumerManifest()[key],
+      'Consumer metadata: ' + key
+    );
+  assert.deepEqual(installedMetadata.engines, require('./package-layout.js').consumerEngines);
   assert.equal(
     fs.readFileSync(path.join(installed, 'LICENSE.md'), 'utf8').replace(/\r\n/g, '\n'),
     fs.readFileSync(path.join(root, 'LICENSE.md'), 'utf8').replace(/\r\n/g, '\n')
@@ -90,13 +123,8 @@ try {
   require('./lib/artifact-contract.js').checkSourceMap(installed);
   if (process.env.NODE8_BIN) console.log(run([path.join(root, 'scripts/test-compatibility.js'), installed]));
   else console.log('Node 8 consumer check not run; set NODE8_BIN to include the minimum-runtime checks.');
-  // Resolve every root/subpath/legacy alias through the installed package map.
-  const exportsCheck =
-    "const assert=require('node:assert/strict');const {pathToFileURL}=require('node:url');const path=require('node:path');const R=require('go-random');(async()=>{const E=await import('go-random');for(const name of " +
-    JSON.stringify(require('./api.js').functions) +
-    "){for(const key of ['go-random/'+name,'go-random/src/'+name+'.js']){assert.equal(require(key),R[name]);assert.equal((await import(key)).default,E[name]);}}})().catch(e=>{console.error(e);process.exitCode=1;});";
-  fs.writeFileSync(path.join(consumer, 'exports.cjs'), exportsCheck);
-  run(['exports.cjs'], { cwd: consumer });
+  fs.copyFileSync(path.join(root, 'test/modules/consumer.cjs'), path.join(consumer, 'exports.cjs'));
+  run(['exports.cjs', JSON.stringify({ ...require('./api.js'), version: manifest.version })], { cwd: consumer });
   const checks = [];
   for (const entry of ['index.js', 'es/index.js', 'dist/go-random.js', 'dist/go-random.min.js']) {
     const output = run([path.join(root, 'scripts/test.js')], {
@@ -162,7 +190,10 @@ try {
         '--outDir',
         output,
         'default-import.cts',
-        'default-import.mts'
+        'default-import.mts',
+        'test/types/subpaths.cts',
+        'test/types/subpaths.mts',
+        'test/types/capability-fallback.cts'
       ],
       { cwd: consumer }
     );
@@ -172,6 +203,13 @@ try {
       for (const extension of ['cjs', 'mjs']) {
         if (extension === 'mjs' && !(major >= 14 || (major === 12 && minor >= 17))) continue;
         run([path.join(output, 'default-import.' + extension)], { cwd: consumer, executable });
+        run([path.join(output, 'test/types/subpaths.' + extension)], { cwd: consumer, executable });
+      }
+      for (const available of [true, false]) {
+        run(['-e', `require('./${output}/test/types/capability-fallback.cjs').checkCapability(${available})`], {
+          cwd: consumer,
+          executable
+        });
       }
     }
   }
@@ -224,7 +262,7 @@ main().catch(error => {console.error(error); process.exitCode=1;});`;
   const cjs = `const assert=require('assert');const R=require('go-random');
 for(const name of ${JSON.stringify(require('./api.js').functions)}) {
   assert.strictEqual(require('go-random/src/'+name+'.js'), R[name]);
-  if(Number(process.versions.node.split('.')[0]) >= 12) assert.strictEqual(require('go-random/'+name), R[name]);
+  assert.strictEqual(require('go-random/'+name), R[name]);
 }
 assert.strictEqual(require('go-random/index.js'),R);
 assert.deepStrictEqual(R.randSample([1,2],1,()=>0),[1]);
@@ -234,6 +272,18 @@ console.log('Installed CommonJS root and public aliases passed on '+process.vers
   console.log(
     `Packed consumer checks, ${fixtures.length} installed-package type fixtures, executed default-import TypeScript consumers, README validation and CJS/ESM consumer resolution passed.`
   );
+} catch (error) {
+  failed = true;
+  failure = error;
 } finally {
-  artifact.cleanup();
+  try {
+    artifact.cleanup();
+  } catch (cleanupError) {
+    failure = new AggregateError(
+      failed ? [failure, cleanupError] : [cleanupError],
+      `Package consumer ${failed ? 'checks and ' : ''}cleanup failed at ${artifact.consumer}`
+    );
+    failed = true;
+  }
 }
+if (failed) throw failure;

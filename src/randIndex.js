@@ -7,7 +7,7 @@ var pickIndex = require('./utils/pickIndex.js');
  *
  * Finite iterables are consumed. Arrays use indexed positions, including holes, without
  * reading their values; strings use Unicode code points. Records use `Object.keys()`
- * order, so the result is a position, not a property name. Maps yield entry pairs. Other
+ * order, so the result is a position, not a property name. A `Map` yields entry pairs. Other
  * supported inputs are materialised into arrays.
  *
  * Array weights must match the item count. Named weights apply only to ordinary records:
@@ -19,14 +19,14 @@ var pickIndex = require('./utils/pickIndex.js');
  * record.
  * @param {Array|Object|null} [ratios] Positional or named weights; omitted or `null` means
  * equal weighting.
- * @param {function(): number} [random=Math.random] A non-cryptographic source returning a
+ * @param {function(): number} [random=Math.random] A source returning a
  * primitive finite number in `[0, 1)`.
  * @returns {number} The selected zero-based position, or `-1` when nothing is selectable.
  * @throws {TypeError} For malformed Unicode, invalid weight containers, named weights on a
  * non-record, or invalid source types/results.
  * @throws {RangeError} For invalid array-like lengths, misaligned or extra weights,
  * invalid draws or repeated rejected draws.
- * @see https://github.com/koyote130708/go-random/blob/HEAD/docs/API.md#randindexcollection-ratios-random
+ * @see https://github.com/fishgoldworks/go-random/blob/HEAD/docs/API.md#randindexcollection-ratios-random
  * @example
  * randIndex(["a", "b", "c"]);                              // => 0, 1 or 2
  * randIndex(["a", "b"], [0, 1]);                           // => 1

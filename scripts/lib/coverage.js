@@ -28,18 +28,8 @@ function checkCoverage(summary, sourceFiles) {
     ) {
       throw new Error('Invalid ' + metric.toLowerCase() + ' coverage counts');
     }
-    // BigInt avoids rounding the products even for large safe-integer counts.
-    const passes = metric === 'Branch' ? BigInt(covered) * 1000n >= BigInt(total) * 997n : covered === total;
-    if (!passes) {
-      throw new Error(
-        metric.toLowerCase() +
-          ' coverage ' +
-          covered +
-          '/' +
-          total +
-          ' is below ' +
-          (metric === 'Branch' ? '99.7%' : '100%')
-      );
+    if (covered !== total) {
+      throw new Error(metric.toLowerCase() + ' coverage ' + covered + '/' + total + ' is below 100%');
     }
   }
 }
