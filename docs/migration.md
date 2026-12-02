@@ -13,7 +13,16 @@ This guide covers upgrading from the published 1.0.3 package to 2.0.0. Version 2
 - Use integral array-like lengths and account for iterator precedence outside arrays and text. Follow the [collection input migration steps](#additional-input-changes-from-103) to retain indexed selection.
 - Update seeded-output and draw-count expectations for the [changed integer mapping](#existing-api-behaviour-changes-from-1x).
 - Replace private deep imports with [public root/function subpaths](#concise-namespace-aliases), and check [format-specific runtime requirements](../README.md#runtime-support).
+- Update script-tag code from `Random` to [`goRandom`](#browser-global).
 - Check TypeScript callers for sparse slots and iterator fallback values using the [bundled-declaration upgrade guidance](#using-bundled-typescript-declarations).
+
+## Browser global
+
+When upgrading a script-tag integration from 1.0.3, replace `Random` with `goRandom`.
+For example, call `goRandom.randInt(1, 6)` after loading either [2.0.0 browser bundle](../README.md#browser).
+
+UMD loaders that provide only an `exports` object expose the library as `exports.goRandom`.
+CommonJS and AMD loaders receive the library object directly.
 
 ## Existing API behaviour changes from 1.x
 

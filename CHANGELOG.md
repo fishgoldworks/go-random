@@ -19,6 +19,8 @@ Changes since the published 1.0.3 release. See the
 - Made public import paths explicit; private helpers and undeclared deep imports
   are unsupported. Established format-specific runtime requirements in
   [Runtime support](README.md#runtime-support).
+- Renamed the script-tag global to `goRandom` and the exports-only UMD property to
+  `exports.goRandom`. See the [browser migration instructions](docs/migration.md#browser-global).
 
 ### Added
 

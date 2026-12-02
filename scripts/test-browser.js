@@ -258,8 +258,8 @@ async function main() {
     const capabilityScenarios = require('../test/compatibility/capability-contracts.js').scenarios;
     const esmUrl = moduleUrl(path.join(distribution, 'es/index.js'));
     const expression = `(async function () {
-            (0, eval)(${JSON.stringify(readable)}); const readable = window.Random;
-            (0, eval)(${JSON.stringify(minified)}); const minified = window.Random;
+            (0, eval)(${JSON.stringify(readable)}); const readable = window.goRandom;
+            (0, eval)(${JSON.stringify(minified)}); const minified = window.goRandom;
             ${contracts}
             const esm = await import(${JSON.stringify(moduleUrl(path.join(distribution, 'es/index.js')))});
             for (const alias of ${JSON.stringify(Object.keys(require('./api.js').aliases))}) {
@@ -274,9 +274,9 @@ async function main() {
                     const fixture = realm.eval(${JSON.stringify(capabilityFactory)});
                     const state = fixture.prepare(realm, scenario);
                     realm.eval(${JSON.stringify(readable)});
-                    const readableCount = fixture.check(realm.Random, state);
+                    const readableCount = fixture.check(realm.goRandom, state);
                     realm.eval(${JSON.stringify(minified)});
-                    const minifiedCount = fixture.check(realm.Random, state);
+                    const minifiedCount = fixture.check(realm.goRandom, state);
                     const modules = await realm.eval(${JSON.stringify('import(' + JSON.stringify(esmUrl) + ')')});
                     const esmCount = fixture.check(modules.default, state);
                     if (!(readableCount > 0 && minifiedCount > 0 && esmCount > 0)) throw new Error('Capability assertions missing');

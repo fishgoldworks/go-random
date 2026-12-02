@@ -74,7 +74,7 @@ for (const [name, engine] of Object.entries({ chromium, firefox, webkit })) {
             if (entry.startsWith('dist/')) await page.addScriptTag({ url: address + '/' + entry });
             const count = await page.evaluate(
               async ({ entry, address }) => {
-                const api = entry.startsWith('dist/') ? window.Random : (await import(address + '/' + entry)).default;
+                const api = entry.startsWith('dist/') ? window.goRandom : (await import(address + '/' + entry)).default;
                 return window.runBrowserContracts(api);
               },
               { entry, address }
@@ -106,9 +106,9 @@ for (const [name, engine] of Object.entries({ chromium, firefox, webkit })) {
                   const fixture = realm.eval(factory);
                   const state = fixture.prepare(realm, scenario);
                   realm.eval(readable);
-                  const readableCount = fixture.check(realm.Random, state);
+                  const readableCount = fixture.check(realm.goRandom, state);
                   realm.eval(minified);
-                  const minifiedCount = fixture.check(realm.Random, state);
+                  const minifiedCount = fixture.check(realm.goRandom, state);
                   const modules = await realm.eval('import(' + JSON.stringify(esm) + ')');
                   const esmCount = fixture.check(modules.default, state);
                   counts[scenario] = [readableCount, minifiedCount, esmCount];
@@ -172,7 +172,7 @@ for (const [name, engine] of Object.entries({ chromium, firefox, webkit })) {
               assert.deepEqual(requested, [prefix + 'dist/go-random.min.js']);
               assert.equal(
                 await page.evaluate(
-                  'randInt === Random.randInt && randPick === Random.randPick && randSample === Random.randSample && randInt(1, 3) === 1 && randPick(["a", "b", "c"]) === "a" && randSample(["a", "b", "c"], 2).join(",") === "a,c"'
+                  'randInt === goRandom.randInt && randPick === goRandom.randPick && randSample === goRandom.randSample && randInt(1, 3) === 1 && randPick(["a", "b", "c"]) === "a" && randSample(["a", "b", "c"], 2).join(",") === "a,c"'
                 ),
                 true
               );

@@ -40,7 +40,9 @@ for (const name of ['go-random.js', 'go-random.min.js']) {
   vm.runInNewContext(text, { define }, { filename: name, timeout: 5000 });
   const exportsOnly = { exports: {} };
   vm.runInNewContext(text, exportsOnly, { filename: name, timeout: 5000 });
-  for (const api of [browserGlobal.Random, amdExports, exportsOnly.exports.Random]) {
+  assert.equal(Object.hasOwn(browserGlobal, 'Random'), false);
+  assert.equal(Object.hasOwn(exportsOnly.exports, 'Random'), false);
+  for (const api of [browserGlobal.goRandom, amdExports, exportsOnly.exports.goRandom]) {
     assert.deepEqual(Object.keys(api).sort(), Object.keys(source).sort());
     assert.equal(
       api.randBool(() => 0.5),

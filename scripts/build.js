@@ -207,7 +207,7 @@ async function generate(outputRoot) {
     {
       code:
         banner +
-        `(function(root, factory) {\nif(typeof module === "object" && module !== null && module.exports) module.exports = factory();\nelse if(typeof define === "function" && define.amd) define([], factory);\nelse if(typeof exports === "object" && exports !== null) exports.Random = factory();\nelse root.Random = factory();\n})(typeof globalThis !== "undefined" && globalThis !== null ? globalThis : this, function() {\nvar modules = {`
+        `(function(root, factory) {\nif(typeof module === "object" && module !== null && module.exports) module.exports = factory();\nelse if(typeof define === "function" && define.amd) define([], factory);\nelse if(typeof exports === "object" && exports !== null) exports.goRandom = factory();\nelse root.goRandom = factory();\n})(typeof globalThis !== "undefined" && globalThis !== null ? globalThis : this, function() {\nvar modules = {`
     },
     ...bundled,
     {
@@ -301,7 +301,7 @@ if (require.main === module) {
       };
       define.amd = {};
       vm.runInNewContext(source, { define }, { timeout: 5000 });
-      for (const api of [scope.Random, commonjs.exports, amd])
+      for (const api of [scope.goRandom, commonjs.exports, amd])
         assert.deepEqual(Object.keys(api).sort(), [...namespaceNames].sort());
     }
     const esm = await import(require('node:url').pathToFileURL(path.join(stage, 'es/index.js')).href);

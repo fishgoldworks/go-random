@@ -83,7 +83,7 @@ rand.int(1, 6);                  // => an integer between 1 and 6
 rand.pick(["a", "b"]);           // => "a" or "b"
 ```
 
-The CommonJS export object and browser `Random` global expose the same short methods. See [namespace aliases](docs/API.md#namespace-aliases).
+The CommonJS export object and browser `goRandom` global expose the same short methods. See [namespace aliases](docs/API.md#namespace-aliases).
 
 ### CommonJS
 
@@ -130,13 +130,13 @@ Load Go Random from jsDelivr or host a bundle yourself:
 - [Minified bundle](https://cdn.jsdelivr.net/npm/{{NAME}}@{{VERSION}}/dist/go-random.min.js)
 - [Readable bundle](https://cdn.jsdelivr.net/npm/{{NAME}}@{{VERSION}}/dist/go-random.js)
 
-The bundle exposes [`Random`](docs/API.md#namespace-aliases):
+Both bundles expose [`goRandom`](docs/API.md#namespace-aliases) when loaded with a script tag.
 
 <!-- prettier-ignore -->
 ```html
 <script src="https://cdn.jsdelivr.net/npm/{{NAME}}@{{VERSION}}/dist/go-random.min.js"></script>
 <script>
-  const { randInt, randPick, randSample } = Random;
+  const { randInt, randPick, randSample } = goRandom;
 
   randInt(3);                      // => an integer between 0 and 3
   randInt(1, 3);                   // => an integer between 1 and 3
@@ -241,7 +241,7 @@ A custom source can draw from a cryptographic generator. Go Random does not asse
 
 ### Namespace aliases
 
-The default ES module import, CommonJS export object, browser `Random` global and objects returned by [`createRandom()`](docs/API.md#createrandomsource) expose short names such as [`int`](docs/API.md#randintmin-max-random), [`pick`](docs/API.md#randpickcollection-ratios-random) and [`shuffle`](docs/API.md#randshufflecollection-random). Use canonical names such as [`randInt`](docs/API.md#randintmin-max-random) for named root imports and function subpaths. See [namespace aliases](docs/API.md#namespace-aliases) for the complete mapping.
+The default ES module import, CommonJS export object, browser `goRandom` global and objects returned by [`createRandom()`](docs/API.md#createrandomsource) expose short names such as [`int`](docs/API.md#randintmin-max-random), [`pick`](docs/API.md#randpickcollection-ratios-random) and [`shuffle`](docs/API.md#randshufflecollection-random). Use canonical names such as [`randInt`](docs/API.md#randintmin-max-random) for named root imports and function subpaths. See [namespace aliases](docs/API.md#namespace-aliases) for the complete mapping.
 
 ## TypeScript
 
@@ -295,6 +295,7 @@ When upgrading from the published 1.0.3 package to 2.0.0:
 - Non-array, non-text collections now use callable iterators before indexed or record data. Use integral array-like lengths and copy indexed values into arrays to retain indexed selection; see the [collection input migration steps](docs/migration.md#additional-input-changes-from-103).
 - Update seeded-output and draw-count expectations: the random mapping algorithms changed, so 1.0.3's mocked or seeded sequences are not preserved.
 - Replace private deep imports with [public root/function subpaths](#function-subpaths) and check [format-specific runtime support](#runtime-support).
+- Update script-tag code from `Random` to [`goRandom`](docs/migration.md#browser-global).
 - Check TypeScript callers against the bundled declarations, guarding possible `undefined` slots and narrowing iterator fallback values. See the [TypeScript upgrade notes](docs/migration.md#using-bundled-typescript-declarations).
 
 See the [1.0.3 upgrade guide](docs/migration.md) for detailed rules and conversion examples, and the [changelog](CHANGELOG.md) for other changes.

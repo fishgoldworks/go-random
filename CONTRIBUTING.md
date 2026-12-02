@@ -27,7 +27,7 @@ nearby blocks that show related alternatives or the same function, including
 across blank lines. Keep unrelated API sections and unusually wide examples
 independent to avoid excessive padding. Use result-comment column 32 (one-based), increasing it to the smallest even column that leaves at least two spaces after the longest annotated line. Shorten exceptionally wide calls with fixtures or multiline calls. Preserve the `=>` assertions. Prettier is configured; use the existing scoped
 `<!-- prettier-ignore -->` markers for aligned examples and run `npm run format:check`
-(see [Executable code quality](#executable-code-quality)). Use canonical named root imports for primary ES module examples and destructure the same functions from CommonJS or the browser global [`Random`](docs/API.md#namespace-aliases). Keep namespace aliases as secondary alternatives. Use `rand` for namespace and source-bound examples, and `source` or `rng` for source callbacks. The alias mapping uses the inventory in `scripts/api.js`;
+(see [Executable code quality](#executable-code-quality)). Use canonical named root imports for primary ES module examples and destructure the same functions from CommonJS or the browser global [`goRandom`](docs/API.md#namespace-aliases). Keep namespace aliases as secondary alternatives. Use `rand` for namespace and source-bound examples, and `source` or `rng` for source callbacks. The alias mapping uses the inventory in `scripts/api.js`;
 the documentation count measures distinct functions, not alias properties.
 
 Use Node.js 22.16.0 or later, excluding Node.js 23, for contributor commands. The lint toolchain does not support Node.js 23.

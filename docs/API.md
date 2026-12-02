@@ -1063,7 +1063,7 @@ randStr(MAX_STRING_LENGTH + 1);  // => throws RangeError
 
 ### Namespace aliases
 
-Named root imports appear in the [root import examples](../README.md#usage). The default namespace, CommonJS namespace and objects returned by `createRandom(source)` also provide concise aliases. Each alias references its corresponding function directly; the longer namespace properties remain supported.
+Named root imports appear in the [root import examples](../README.md#usage). The default ES module import, CommonJS export object, browser `goRandom` global and objects returned by `createRandom(source)` also provide concise aliases. Each alias references its corresponding function directly. Both names are available on these objects.
 
 <!-- prettier-ignore -->
 | Alias | Existing function |

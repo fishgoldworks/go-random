@@ -43,7 +43,11 @@ if (options.mode === 'umd') {
     vm.runInContext(fs.readFileSync(options.entry, 'utf8'), context, { filename: options.entry, timeout: 5000 });
     api =
       api ||
-      (loader === 'exports' ? context.exports.Random : loader === 'commonjs' ? context.module.exports : context.Random);
+      (loader === 'exports'
+        ? context.exports.goRandom
+        : loader === 'commonjs'
+          ? context.module.exports
+          : context.goRandom);
     assertions += local.check(api, state);
   });
   log(JSON.stringify({ assertions: assertions }));
