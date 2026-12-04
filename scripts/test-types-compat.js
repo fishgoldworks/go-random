@@ -5,62 +5,40 @@ const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const root = path.resolve(__dirname, '..');
+const commonJsFixtures = [
+  'aliases.cts',
+  'array-like-length.cts',
+  'boxed-string.cts',
+  'broad-input.cts',
+  'capability-fallback.cts',
+  'collection-protocols.cts',
+  'consumer.cts',
+  'default-import.cts',
+  'enum-weight-keys.cts',
+  'inline-collections.cts',
+  'random-source-receiver.cts',
+  'subpaths.cts'
+];
+const esModuleFixtures = [
+  'aliases.mts',
+  'array-like-length.mts',
+  'boxed-string.mts',
+  'broad-input.mts',
+  'collection-protocols.mts',
+  'consumer.mts',
+  'enum-weight-keys.mts',
+  'inline-collections.mts',
+  'random-source-receiver.mts',
+  'subpaths.mts'
+];
 const settings = {
   name: 'go-random',
   package: 'package',
   groups: [
-    [
-      'contracts',
-      [
-        'aliases.cts',
-        'array-like-length.cts',
-        'boxed-string.cts',
-        'broad-input.cts',
-        'capability-fallback.cts',
-        'collection-protocols.cts',
-        'consumer.cts',
-        'default-import.cts',
-        'enum-weight-keys.cts',
-        'inline-collections.cts',
-        'random-source-receiver.cts',
-        'subpaths.cts'
-      ],
-      'ES2020'
-    ],
-    [
-      'nodenext',
-      [
-        'aliases.mts',
-        'array-like-length.mts',
-        'boxed-string.mts',
-        'broad-input.mts',
-        'collection-protocols.mts',
-        'consumer.mts',
-        'enum-weight-keys.mts',
-        'inline-collections.mts',
-        'random-source-receiver.mts',
-        'subpaths.mts'
-      ],
-      'ES2020',
-      'NodeNext'
-    ],
-    [
-      'bundler',
-      [
-        'aliases.mts',
-        'array-like-length.mts',
-        'boxed-string.mts',
-        'broad-input.mts',
-        'collection-protocols.mts',
-        'consumer.mts',
-        'enum-weight-keys.mts',
-        'inline-collections.mts',
-        'random-source-receiver.mts',
-        'subpaths.mts'
-      ],
-      'ES2020',
-      'Bundler'
-    ]
+    ['contracts', commonJsFixtures, 'ES2020'],
+    ['node16', [...commonJsFixtures, ...esModuleFixtures], 'ES2020', 'Node16'],
+    ['nodenext', esModuleFixtures, 'ES2020', 'NodeNext'],
+    ['bundler', esModuleFixtures, 'ES2020', 'Bundler']
   ],
   exportsOnly: true,
   indexChecks: false,
@@ -97,7 +75,7 @@ function check({
     let checked = 0;
     let rejected = 0;
     for (const [group, names, lib, mode] of settings.groups) {
-      if (mode === 'NodeNext' && !atLeast(4, 7)) continue;
+      if ((mode === 'Node16' || mode === 'NodeNext') && !atLeast(4, 7)) continue;
       if (mode === 'Bundler' && !atLeast(5, 0)) continue;
       const folder = path.join(temporary, group);
       fs.mkdirSync(folder);
