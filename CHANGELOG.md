@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.1
+
+### Documentation
+
+- Shortened the README introduction and highlighted weighted picks, repeatable tests
+  and the limitations of the default random source.
+
 ## 2.0.0
 
 Changes since the published 1.0.3 release. See the

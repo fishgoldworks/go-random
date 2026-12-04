@@ -64,16 +64,11 @@ jobs:
         with:
           name: release-candidate
           path: artifacts
-      - name: Check the transferred candidate digest
-        working-directory: artifacts
-        run: sha256sum --check *.sha256
       - name: Install the shared candidate and selected compiler
         shell: bash
         run: |
-          shopt -s nullglob
-          archives=(artifacts/*.tgz)
-          test "${#archives[@]}" -eq 1
-          npm install --prefix "$RUNNER_TEMP/consumer" --ignore-scripts --no-audit --no-fund --package-lock=false "$PWD/${archives[0]}"
+          archive=$(node scripts/check-ci-candidate.js "$PWD/artifacts")
+          npm install --prefix "$RUNNER_TEMP/consumer" --ignore-scripts --no-audit --no-fund --package-lock=false "$archive"
           npm install --prefix "$RUNNER_TEMP/compiler" --ignore-scripts --no-audit --no-fund --no-save --package-lock=false typescript@${{ matrix.typescript }}
       - name: Check installed declarations and emitted consumers
         run: node scripts/test-types-compat.js --compiler "${{ runner.temp }}/compiler/node_modules/typescript/lib/tsc.js" --package "${{ runner.temp }}/consumer/node_modules/go-random"
@@ -109,9 +104,8 @@ jobs:
       - name: Verify the shared archive without rebuilding
         shell: bash
         run: |
-          archives=(artifacts/*.tgz)
-          test "${#archives[@]}" -eq 1
-          npm run test:package -- --tarball "${archives[0]}"
+          archive=$(node scripts/check-ci-candidate.js artifacts)
+          npm run test:package -- --tarball "$archive"
 
   legacy-consumers:
     needs: release-candidate
@@ -139,10 +133,5 @@ jobs:
       - name: Check compatible module formats and emitted TypeScript on the same candidate
         shell: bash
         run: |
-          shopt -s nullglob
-          archives=(artifacts/*.tgz)
-          if [ "${#archives[@]}" -ne 1 ]; then
-            echo "Expected exactly one release-candidate archive" >&2
-            exit 1
-          fi
-          npm run test:package -- --tarball "${archives[0]}" --node "$CONSUMER_NODE"
+          archive=$(node scripts/check-ci-candidate.js artifacts)
+          npm run test:package -- --tarball "$archive" --node "$CONSUMER_NODE"

@@ -97,6 +97,16 @@ test('randInt: resumes after initially unsuitable draws', () => {
   inRange(R.randInt(0, 2, sequence([nearOne, nearOne, 0])), 0, 2, true);
 });
 
+test('randInt: accepts a candidate after 127 consecutive rejections', () => {
+  const random = sequence(Array(127).fill(nearOne));
+  assert.equal(R.randInt(0, 2, random), 0);
+});
+
+test('randInt: rejects after 128 consecutive unsuitable candidates', () => {
+  const random = sequence(Array(128).fill(nearOne));
+  assert.throws(() => R.randInt(0, 2, random), RangeError);
+});
+
 test('randInt: wide signed domains also reject a source stuck outside the interval', () => {
   assert.throws(() => R.randInt(-MAX, 1, () => 0.49999999), RangeError);
 });

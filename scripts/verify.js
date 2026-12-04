@@ -26,20 +26,26 @@ async function main() {
   }
   const supplied = values.tarball ?? positionals[0];
   let archive;
+  let sha256;
   if (supplied !== undefined) {
     archive = outsidePackage(requireArchive(supplied));
+    sha256 = digest(archive);
     archiveInventory(archive);
   }
   if (values.all && !process.env.NODE8_BIN) {
     throw new Error('verify:all requires NODE8_BIN pointing to Node 8.0.0, plus installed Chrome/Chromium.');
   }
   if (archive) npm(['run', 'build'], { cwd: root, stdio: 'inherit' });
-  else archive = (await packPackage()).archive;
-  const sha256 = digest(archive);
+  else ({ archive, sha256 } = await packPackage());
+  const checkUnchanged = () => {
+    if (digest(archive) !== sha256) throw new Error('Release tarball changed: ' + archive);
+  };
+  checkUnchanged();
   const candidate = installArtifact(archive);
   let failed = false;
   let failure;
   try {
+    assert.equal(candidate.sha256, sha256, 'Release tarball changed during installation: ' + archive);
     const files = inventory(packageRoot);
     assert.deepEqual(candidate.files, files, 'Candidate inventory differs from the fresh build');
     for (const file of files) {
@@ -63,7 +69,7 @@ async function main() {
       'test:release',
       ...(values.all ? ['test:browser', 'test:browser:engines'] : [])
     ]) {
-      if (digest(archive) !== sha256) throw new Error('Release tarball changed: ' + archive);
+      checkUnchanged();
       const artifactArgs =
         command === 'test:package'
           ? ['--', '--tarball', archive]
@@ -76,7 +82,7 @@ async function main() {
         env: { ...process.env, GO_RANDOM_PACKAGE_ROOT: candidate.installed }
       });
     }
-    if (digest(archive) !== sha256) throw new Error('Release tarball changed: ' + archive);
+    checkUnchanged();
   } catch (error) {
     failed = true;
     failure = error;

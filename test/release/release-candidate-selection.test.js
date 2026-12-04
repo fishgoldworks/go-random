@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
+const { createHash } = require('node:crypto');
 const { spawnSync } = require('node:child_process');
 const root = path.resolve(__dirname, '../..');
 
@@ -22,14 +23,29 @@ function commandFromWorkflow() {
   for (let i = index + 1; i < job.length && /^ {10}/.test(job[i]); i++) lines.push(job[i].slice(10));
   return lines.join('\n');
 }
-function runSelection(archives, npmExit = 0) {
+function writeCandidates(directory, archives, recordMode) {
+  const bytes = 'fixture';
+  const digest = createHash('sha256').update(bytes).digest('hex');
+  for (const name of archives) {
+    const archive = path.join(directory, name);
+    fs.writeFileSync(archive, bytes);
+    if (recordMode !== 'missing') {
+      const expected = recordMode === 'mismatch' ? '0'.repeat(64) : digest;
+      fs.writeFileSync(archive + '.sha256', recordMode === 'malformed' ? expected : expected + '  ' + name + '\n');
+    }
+  }
+}
+
+function runSelection(archives, npmExit = 0, recordMode) {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'go-random-ci-candidate-'));
   try {
     const marker = path.join(temp, 'npm-call.json');
     const runtime = path.join(temp, 'runtime with spaces', 'node');
     fs.mkdirSync(path.join(temp, 'artifacts'));
     fs.mkdirSync(path.join(temp, 'bin'));
-    for (const name of archives) fs.writeFileSync(path.join(temp, 'artifacts', name), 'fixture');
+    fs.mkdirSync(path.join(temp, 'scripts'));
+    fs.copyFileSync(path.join(root, 'scripts/check-ci-candidate.js'), path.join(temp, 'scripts/check-ci-candidate.js'));
+    writeCandidates(path.join(temp, 'artifacts'), archives, recordMode);
     const npm = path.join(temp, 'bin', 'npm');
     fs.writeFileSync(
       npm,
@@ -84,6 +100,54 @@ for (const archives of [[], ['go-random-2.0.0.tgz', 'go-random-2.0.1.tgz']]) {
 test('legacy consumer CI propagates a consumer-check failure', posix, () => {
   const result = runSelection(['go-random-2.0.0.tgz'], 73);
   assert.equal(result.status, 73, result.stdout + result.stderr);
+});
+
+for (const mode of ['missing', 'malformed', 'mismatch']) {
+  test('legacy consumer CI rejects a ' + mode + ' record before invoking npm', posix, () => {
+    const result = runSelection(['go-random-2.0.0.tgz'], 0, mode);
+    assert.notEqual(result.status, 0);
+    assert.equal(result.args, null);
+  });
+}
+
+test('the portable CI candidate check requires a matching record and selects the verified file', (t) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'go-random-ci-check-'));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const name = 'go-random-2.0.1.tgz';
+  const run = () =>
+    spawnSync(process.execPath, [path.join(root, 'scripts/check-ci-candidate.js'), directory], { encoding: 'utf8' });
+
+  for (const mode of ['missing', 'malformed', 'mismatch', 'wrong filename', 'valid']) {
+    if (mode === 'wrong filename') {
+      const other = 'different-file.txt';
+      const bytes = 'valid bytes belonging to a different file';
+      fs.writeFileSync(path.join(directory, other), bytes);
+      const digest = createHash('sha256').update(bytes).digest('hex');
+      fs.writeFileSync(path.join(directory, name + '.sha256'), digest + '  ' + other + '\n');
+    } else writeCandidates(directory, [name], mode);
+    const result = run();
+    if (mode === 'valid') {
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(result.stdout.trim(), path.join(directory, name));
+    } else {
+      assert.notEqual(result.status, 0);
+      assert.match(result.stderr, /candidate SHA-256 record/);
+    }
+  }
+
+  writeCandidates(directory, ['second.tgz']);
+  const ambiguous = run();
+  assert.notEqual(ambiguous.status, 0);
+  assert.match(ambiguous.stderr, /exactly one release-candidate archive/);
+});
+
+test('TypeScript CI installs the exact archive selected by the mandatory digest check', () => {
+  const workflow = fs.readFileSync(path.join(root, '.github/workflows/ci.yml'), 'utf8');
+  const typescript = workflow.slice(workflow.indexOf('\n  typescript:'), workflow.indexOf('\n  consumers:'));
+  assert.match(
+    typescript,
+    /archive=\$\(node scripts\/check-ci-candidate\.js "\$PWD\/artifacts"\)\r?\n +npm install .* "\$archive"/
+  );
 });
 
 function immutableAction(reference) {

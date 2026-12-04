@@ -5,14 +5,12 @@
 [![Source line coverage](https://img.shields.io/badge/coverage-100%25-brightgreen.svg)](#development)
 [![Documentation](https://img.shields.io/badge/docs-100%25-brightgreen.svg)](docs/API.md)
 
-- **Version:** [2.0.0](CHANGELOG.md)
+- **Version:** [2.0.1](CHANGELOG.md)
 - **Licence:** [MIT](LICENSE.md)
 
-Use [`randInt`](docs/API.md#randintmin-max-random), [`randFloat`](docs/API.md#randfloatmin-max-decimalplaces-random), [`randStr`](docs/API.md#randstrlength-chars-random) and [`randDate`](docs/API.md#randdatemin-max-random) to generate values. Select collection entries with [`randPick`](docs/API.md#randpickcollection-ratios-random) or [`randSample`](docs/API.md#randsamplecollection-count-random), create a shuffled array with [`randShuffle`](docs/API.md#randshufflecollection-random), or reuse weights with [`createPicker`](docs/API.md#createpickercollection-ratios-random). Supply a random source for repeatable tests.
+Generate random booleans, numbers, strings and dates. Pick an item with optional weights, sample a collection or shuffle an array. Supply your own random source for repeatable tests.
 
-Go Random uses `Math.random`, a non-cryptographic source, by default. Pass a callback backed by a cryptographic generator to [`createRandom(source)`](docs/API.md#createrandomsource) and every draw on the returned object uses that callback. The method and its inputs still limit the possible results. For example, a six-sided die roll has only six outcomes even with a cryptographic source.
-
-Use a dedicated cryptographic API directly for secrets such as passwords and authentication tokens. To generate random bytes for a token, use [Node.js `crypto.randomBytes()`](https://nodejs.org/api/crypto.html#cryptorandombytessize-callback) or [Web Crypto `crypto.getRandomValues()`](https://www.w3.org/TR/webcrypto/#Crypto-method-getRandomValues).
+The default source, `Math.random()`, is non-cryptographic. Use a dedicated cryptographic API for secrets such as passwords and authentication tokens.
 
 No runtime dependencies. TypeScript declarations included.
 
@@ -137,14 +135,14 @@ CommonJS subpaths return the function directly. The legacy `go-random/src/randBo
 
 Load Go Random from jsDelivr or host a bundle yourself:
 
-- [Minified bundle](https://cdn.jsdelivr.net/npm/go-random@2.0.0/dist/go-random.min.js)
-- [Readable bundle](https://cdn.jsdelivr.net/npm/go-random@2.0.0/dist/go-random.js)
+- [Minified bundle](https://cdn.jsdelivr.net/npm/go-random@2.0.1/dist/go-random.min.js)
+- [Readable bundle](https://cdn.jsdelivr.net/npm/go-random@2.0.1/dist/go-random.js)
 
 Both bundles expose [`goRandom`](docs/API.md#namespace-aliases) when loaded with a script tag.
 
 <!-- prettier-ignore -->
 ```html
-<script src="https://cdn.jsdelivr.net/npm/go-random@2.0.0/dist/go-random.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/go-random@2.0.1/dist/go-random.min.js"></script>
 <script>
   const { randInt, randPick, randSample } = goRandom;
 

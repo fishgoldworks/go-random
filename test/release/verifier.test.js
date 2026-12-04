@@ -51,6 +51,11 @@ fs.copyFileSync(path.join(root,'src/randBool.js'),path.join(root,'package/index.
 const fs=require('node:fs'),cp=require('node:child_process'),path=require('node:path'),args=process.argv.slice(2);
 fs.appendFileSync(path.join(__dirname,'commands'),JSON.stringify(args)+'\\n');
 if(args[0]==='run'&&args[1]!=='build'){ if(process.env.FAIL_CONSUMER==='1') {console.error('PRIMARY_VERIFICATION_FAILED');process.exit(73);} process.exit(0); }
+if(args[0]==='run'&&args[1]==='build'&&process.env.CHANGE_CANDIDATE_DURING_BUILD){
+  const file=process.env.CHANGE_CANDIDATE_DURING_BUILD,bytes=fs.readFileSync(file);
+  bytes[4]^=1; // Change the gzip timestamp without changing the tar payload.
+  fs.writeFileSync(file,bytes);
+}
 const r=cp.spawnSync(process.execPath,[${JSON.stringify(actualNpm)},...args],{stdio:'inherit'});process.exit(r.status);
 `
   );
@@ -125,11 +130,13 @@ for (const named of [false, true])
   test('retained verification compares a fresh build via ' + (named ? '--tarball' : 'positional alias'), (t) => {
     const f = fixture(t),
       archive = f.pack(),
-      original = fs.readFileSync(archive);
+      original = fs.readFileSync(archive),
+      record = fs.readFileSync(archive + '.sha256');
     const result = f.run(['scripts/verify.js', ...(named ? ['--tarball'] : []), archive]);
     assert.equal(result.status, 0, result.stdout + result.stderr);
     assert.equal(fs.readFileSync(path.join(f.directory, 'build-count'), 'utf8'), 'build\n');
     assert.deepEqual(fs.readFileSync(archive), original);
+    assert.deepEqual(fs.readFileSync(archive + '.sha256'), record);
     assert.match(result.stdout, /fresh build/);
     const commands = fs.readFileSync(path.join(f.directory, 'commands'), 'utf8').trim().split('\n').map(JSON.parse);
     assert.equal(commands.filter((args) => args[0] === 'pack').length, 0);
@@ -146,6 +153,24 @@ test('a source-only comment invalidates retained candidate provenance', (t) => {
   assert.deepEqual(fs.readFileSync(archive), original);
   const commands = fs.readFileSync(path.join(f.directory, 'commands'), 'utf8');
   assert.doesNotMatch(commands, /test:docs/);
+});
+
+test('retained verification rejects an archive byte change during the rebuild before installation', (t) => {
+  const f = fixture(t);
+  const archive = f.pack();
+  const original = fs.readFileSync(archive);
+  fs.unlinkSync(archive + '.sha256');
+
+  const result = f.run(['scripts/verify.js', '--tarball', archive], { CHANGE_CANDIDATE_DURING_BUILD: archive });
+
+  const changed = fs.readFileSync(archive);
+  assert.equal(changed[4], original[4] ^ 1);
+  changed[4] ^= 1;
+  assert.deepEqual(changed, original, 'Only gzip metadata should change');
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /Release tarball changed/);
+  const commands = fs.readFileSync(path.join(f.directory, 'commands'), 'utf8').trim().split('\n').map(JSON.parse);
+  assert.deepEqual(commands, [['run', 'build']]);
 });
 
 test('retained archives inside package are rejected before its replacement', (t) => {

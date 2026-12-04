@@ -123,11 +123,12 @@ directory, whose manifest contains no contributor dependencies or lifecycle hook
 Consumer tests never pack. Verification installs the candidate once and supplies
 that location to consumer-dependent checks via `GO_RANDOM_PACKAGE_ROOT`; this
 internal override never changes the build destination. An existing candidate can
-be verified even when `package/` is absent. Retained verification first rebuilds
-the current checkout, then compares the complete file inventory and every
-installed byte with that fresh build. Archives inside build-owned `package/`,
-including directory aliases, are rejected before replacement. Verification records the archive's
-SHA256 digest and rejects changes during checks. An adjacent `.sha256` record is
+be verified even when `package/` is absent. Retained verification records the
+archive's SHA256 before rebuilding the current checkout. It checks the digest
+again before installing the candidate and compares the complete file inventory
+and every installed byte with the fresh build. Archives inside build-owned
+`package/`, including directory aliases, are rejected before replacement.
+Verification also checks the digest during the remaining checks. An adjacent `.sha256` record is
 checked when a candidate is reused.
 
 Release candidates and their digests live in the ignored `/artifacts/` directory.
