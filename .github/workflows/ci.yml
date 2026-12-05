@@ -37,6 +37,8 @@ jobs:
           printf 'CHROME_BIN=%s\n' "$chromium" >> "$GITHUB_ENV"
       # Build and pack once; installed Node consumers and all browser checks share it.
       - run: npm run verify:all
+        env:
+          CHROME_NO_SANDBOX: '1'
       - name: Reject generated drift
         run: |
           npm run docs
