@@ -2,7 +2,7 @@
   "name": "go-random",
   "version": "2.0.1",
   "private": true,
-  "description": "Generate random values, pick items at random and shuffle arrays.",
+  "description": "Random value generation, item sampling and array shuffling.",
   "license": "MIT",
   "author": {
     "name": "fishgoldworks",
