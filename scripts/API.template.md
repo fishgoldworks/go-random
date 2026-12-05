@@ -38,7 +38,7 @@ All {{CALLABLE_COUNT}} public functions, {{ALIAS_COUNT}} namespace aliases and {
 | --- | --- | --- |
 | [`randIndex(collection?, ratios?, random?)`](#randindexcollection-ratios-random) | Selects a random zero-based position in a collection, optionally using weights. | **`number`**<br><br>The selected zero-based position, or `-1` when nothing is selectable. |
 | [`randPick(collection?, ratios?, random?)`](#randpickcollection-ratios-random) | Selects a random item from a collection, optionally using weights. | **[`CollectionItem<C> \| undefined`](#collectionitemc)**<br><br>The selected item, or `undefined` when nothing is selectable; an index with no own or inherited value yields `undefined`. |
-| [`createPicker(collection?, ratios?, random?)`](#createpickercollection-ratios-random) | Creates a reusable function that selects random items from a shallow snapshot of a collection and its weights. | **`Function`** — [`() => CollectionItem<C> \| undefined`](#collectionitemc)<br><br>A reusable zero-argument picker that returns a selected item, or `undefined` when nothing is selectable or an indexed position has no value. |
+| [`createPicker(collection?, ratios?, random?)`](#createpickercollection-ratios-random) | Creates a reusable [picker function](#picker) that selects random items from a shallow snapshot of a collection and its weights. | **`Function`** — [`() => CollectionItem<C> \| undefined`](#collectionitemc)<br><br>A reusable zero-argument picker that returns a selected item, or `undefined` when nothing is selectable or an indexed position has no value. |
 
 ### Shuffling and sampling
 
@@ -70,26 +70,26 @@ rand.bool();                   // => true
 randBool(source);              // => true
 ```
 
-Each generator method uses the source captured by `createRandom()`. The second
-column links to the corresponding standalone function's documentation.
+Each generator method uses the source captured by [`createRandom()`](#createrandomsource). Both
+signatures link to the corresponding standalone function's documentation.
 
 | Generator method | Standalone function reference |
 | --- | --- |
-| `rand.bool()` | [`randBool(random?)`](#randboolrandom) |
-| `rand.int(max?)` | [`randInt(max?)`](#randintmin-max-random) |
-| `rand.int(min?, max?)` | [`randInt(min?, max?, random?)`](#randintmin-max-random) |
-| `rand.float(max?)` | [`randFloat(max?)`](#randfloatmin-max-decimalplaces-random) |
-| `rand.float(min?, max?, decimalPlaces?)` | [`randFloat(min?, max?, decimalPlaces?, random?)`](#randfloatmin-max-decimalplaces-random) |
-| `rand.string(length?, chars?)` | [`randStr(length?, chars?, random?)`](#randstrlength-chars-random) |
-| `rand.date(max?)` | [`randDate(max?)`](#randdatemin-max-random) |
-| `rand.date(min?, max?)` | [`randDate(min?, max?, random?)`](#randdatemin-max-random) |
-| `rand.index(collection?, ratios?)` | [`randIndex(collection?, ratios?, random?)`](#randindexcollection-ratios-random) |
-| `rand.pick(collection?, ratios?)` | [`randPick(collection?, ratios?, random?)`](#randpickcollection-ratios-random) |
-| `rand.createPicker(collection?, ratios?)` | [`createPicker(collection?, ratios?, random?)`](#createpickercollection-ratios-random) |
-| `rand.shuffle(collection?)` | [`randShuffle(collection?, random?)`](#randshufflecollection-random) |
-| `rand.shuffleInPlace(items)` | [`randShuffleInPlace(items, random?)`](#randshuffleinplaceitems-random) |
-| `rand.sample(collection, count)` | [`randSample(collection, count, random?)`](#randsamplecollection-count-random) |
-| `rand.chance(probability)` | [`randChance(probability, random?)`](#randchanceprobability-random) |
+| [`rand.bool()`](#randboolrandom) | [`randBool(random?)`](#randboolrandom) |
+| [`rand.int(max?)`](#randintmin-max-random) | [`randInt(max?)`](#randintmin-max-random) |
+| [`rand.int(min?, max?)`](#randintmin-max-random) | [`randInt(min?, max?, random?)`](#randintmin-max-random) |
+| [`rand.float(max?)`](#randfloatmin-max-decimalplaces-random) | [`randFloat(max?)`](#randfloatmin-max-decimalplaces-random) |
+| [`rand.float(min?, max?, decimalPlaces?)`](#randfloatmin-max-decimalplaces-random) | [`randFloat(min?, max?, decimalPlaces?, random?)`](#randfloatmin-max-decimalplaces-random) |
+| [`rand.string(length?, chars?)`](#randstrlength-chars-random) | [`randStr(length?, chars?, random?)`](#randstrlength-chars-random) |
+| [`rand.date(max?)`](#randdatemin-max-random) | [`randDate(max?)`](#randdatemin-max-random) |
+| [`rand.date(min?, max?)`](#randdatemin-max-random) | [`randDate(min?, max?, random?)`](#randdatemin-max-random) |
+| [`rand.index(collection?, ratios?)`](#randindexcollection-ratios-random) | [`randIndex(collection?, ratios?, random?)`](#randindexcollection-ratios-random) |
+| [`rand.pick(collection?, ratios?)`](#randpickcollection-ratios-random) | [`randPick(collection?, ratios?, random?)`](#randpickcollection-ratios-random) |
+| [`rand.createPicker(collection?, ratios?)`](#createpickercollection-ratios-random) | [`createPicker(collection?, ratios?, random?)`](#createpickercollection-ratios-random) |
+| [`rand.shuffle(collection?)`](#randshufflecollection-random) | [`randShuffle(collection?, random?)`](#randshufflecollection-random) |
+| [`rand.shuffleInPlace(items)`](#randshuffleinplaceitems-random) | [`randShuffleInPlace(items, random?)`](#randshuffleinplaceitems-random) |
+| [`rand.sample(collection, count)`](#randsamplecollection-count-random) | [`randSample(collection, count, random?)`](#randsamplecollection-count-random) |
+| [`rand.chance(probability)`](#randchanceprobability-random) | [`randChance(probability, random?)`](#randchanceprobability-random) |
 
 ### String constants
 
@@ -626,7 +626,7 @@ Introduced in version 1.0.0.
 
 ### `createPicker(collection?, ratios?, random?)`
 
-Creates a reusable function that selects random items from a shallow snapshot of a collection and its weights. Construction consumes finite iterables, captures the source and takes the snapshot without drawing. Calling the returned function selects an item using the collection and weighting rules of [`randPick()`](#randpickcollection-ratios-random).
+Creates a reusable function that selects random items from a shallow snapshot of a collection and its weights. Construction consumes finite iterables, captures the source and takes the snapshot without drawing. Calling the returned [picker function](#picker) selects an item using the collection and weighting rules of [`randPick()`](#randpickcollection-ratios-random).
 
 Setup takes O(n) time and storage. Subsequent weighted picks take O(log n) time;
 unweighted picks take expected O(1) time. Item and weight arrays are not rebuilt
@@ -975,14 +975,14 @@ createRandom(null);                // => throws TypeError
 
 **Notes**
 
-If `rand` is a generator returned by `createRandom()`, call `rand.bool()`.
-The call `randBool(rand)` throws `TypeError` because the standalone function
-expects a `RandomSource` callback.
+If `rand` is a generator returned by `createRandom()`, call [`rand.bool()`](#randboolrandom).
+The call [`randBool(rand)`](#randboolrandom) throws `TypeError` because the standalone function
+expects a [`RandomSource`](#random-sources) callback.
 
 Each call to `createRandom()` creates its own method functions. On one generator,
 `rand.bool === rand.randBool` is `true`. The method wraps the standalone function
 and supplies the captured source, so `rand.bool === randBool` is `false`.
-On the [default namespace](#namespace-aliases), `bool` directly references `randBool`.
+On the [default namespace](#namespace-aliases), [`bool`](#randboolrandom) directly references [`randBool`](#randboolrandom).
 
 The source, including the `Math.random` default, is captured at construction.
 Two instances given the same stateful callback intentionally share its state;
@@ -1051,7 +1051,7 @@ randStr(MAX_STRING_LENGTH + 1);  // => throws RangeError
 
 ### Namespace aliases
 
-Named root imports appear in the [root import examples](../README.md#usage). The default ES module import, CommonJS export object, browser `goRandom` global and objects returned by `createRandom(source)` also provide concise aliases. Each alias references its corresponding function directly. Both names are available on these objects.
+Named root imports appear in the [root import examples](../README.md#usage). The default ES module import, CommonJS export object, browser `goRandom` global and objects returned by [`createRandom(source)`](#createrandomsource) also provide concise aliases. Each alias references its corresponding function directly. Both names are available on these objects.
 
 <!-- prettier-ignore -->
 | Alias | Existing function |
@@ -1087,8 +1087,8 @@ the default namespace. Source-bound objects retain [`createPicker`](#createpicke
 the same concise aliases for their bound sampling methods.
 
 Use the canonical name [`randInt`](#randintmin-max-random) for named root imports
-and the focused path `go-random/randInt`. The short name `int` is a property of
-the namespace and of the object returned by `createRandom(source)`.
+and the focused path `go-random/randInt`. The short name [`int`](#randintmin-max-random) is a property of
+the namespace and of the object returned by [`createRandom(source)`](#createrandomsource).
 `import * as rand from "go-random"` exposes the module exports, so it is not
 equivalent to the default import and does not expose [`rand.int`](#randintmin-max-random).
 
@@ -1166,7 +1166,7 @@ randStr(3, "ab", () => 0);                 // => "aaa"
 Constant sources are useful for boundary tests, not production randomness.
 Provide explicit bounds/placeholders when injecting a source; the numeric and
 date functions do not have a `(max, source)` overload. To reuse a callback across
-many calls, use `createRandom(source)`.
+many calls, use [`createRandom(source)`](#createrandomsource).
 
 - **Validation:** a non-function source or non-number result throws `TypeError`; `NaN`, infinities and out-of-range draws throw `RangeError`. Source exceptions propagate unchanged.
 - **Draw-free results:** singleton/empty results and probability endpoints may return without consulting the source. Factories validate the source function type at construction; values are checked when draws occur.

@@ -289,8 +289,8 @@ async function checkReadme(text, options = {}) {
       .map(([, call]) => call)
   );
   const methodRows =
-    /^\| `[A-Za-z_$][\w$]*\.(\w+)\(([^)`]*)\)` \| \[`(\w+)\(([^)`]*)\)`\]\(docs\/API\.md#([^)]+)\) \|$/gm;
-  for (const [, method, args, name, standaloneArgs, anchor] of generatorIndex.matchAll(methodRows)) {
+    /^\| \[`[A-Za-z_$][\w$]*\.(\w+)\(([^)`]*)\)`\]\(docs\/API\.md#([^)]+)\) \| \[`(\w+)\(([^)`]*)\)`\]\(docs\/API\.md#([^)]+)\) \|$/gm;
+  for (const [, method, args, methodAnchor, name, standaloneArgs, anchor] of generatorIndex.matchAll(methodRows)) {
     // The example variable may change. The method and standalone signature must still correspond.
     assert.equal(
       Object.hasOwn(aliases, method) ? aliases[method] : method,
@@ -303,6 +303,7 @@ async function checkReadme(text, options = {}) {
       'README: incorrect generator arguments for ' + method
     );
     assert.equal(anchor, slug(signatures.get(name) || name), 'README: incorrect generator link for ' + name);
+    assert.equal(methodAnchor, anchor, 'README: incorrect generator method link for ' + method);
     const call = name + '(' + standaloneArgs + ')';
     assert(pendingCalls.delete(call), 'README: unexpected or duplicate generator call ' + call);
   }

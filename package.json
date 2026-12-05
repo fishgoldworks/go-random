@@ -11,15 +11,17 @@
   "keywords": [
     "random",
     "random number",
+    "random pick",
+    "shuffle",
+    "random sampling",
+    "weighted random",
     "random integer",
-    "random int",
     "random float",
     "random string",
     "random boolean",
-    "random pick",
+    "random date",
     "random index",
-    "random value",
-    "random generation"
+    "custom rng"
   ],
   "homepage": "https://github.com/fishgoldworks/go-random",
   "repository": {

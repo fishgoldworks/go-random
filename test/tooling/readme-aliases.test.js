@@ -106,7 +106,10 @@ test('README: generator method index preserves the canonical function count', as
 
 test('README: generator method index accepts canonical names and other local identifiers', async (t) => {
   const { root, document } = fixture(t);
-  const changed = document.replace(/^\| `rand\.(\w+)\(/gm, (_, name) => '| `stream.' + (aliases[name] || name) + '(');
+  const changed = document.replace(
+    /^\| \[`rand\.(\w+)\(/gm,
+    (_, name) => '| [`stream.' + (aliases[name] || name) + '('
+  );
   assert.notEqual(changed, document);
   const result = await checkReadme(changed, { root });
   assert.equal(result.functions, 13);
@@ -115,27 +118,36 @@ test('README: generator method index accepts canonical names and other local ide
 for (const [name, transform, pattern] of [
   [
     'missing short overload',
-    (text) => text.replace(/^\| `rand\.int\(max\?\)`[^\n]*\n/m, ''),
+    (text) => text.replace(/^\| \[`rand\.int\(max\?\)`[^\n]*\n/m, ''),
     /missing generator call randInt\(max\?\)/
   ],
   [
     'missing method',
-    (text) => text.replace(/^\| `rand\.createPicker\([^\n]*\n/m, ''),
+    (text) => text.replace(/^\| \[`rand\.createPicker\([^\n]*\n/m, ''),
     /missing generator call createPicker/
   ],
   [
     'wrong method name',
-    (text) => text.replace('| `rand.bool()` |', '| `rand.chance()` |'),
+    (text) => text.replace('| [`rand.bool()`]', '| [`rand.chance()`]'),
     /incorrect generator method.*chance/
   ],
   [
     'wrong reference target',
     (text) =>
       text.replace(
-        '| `rand.bool()` | [`randBool(random?)`](docs/API.md#randboolrandom)',
-        '| `rand.bool()` | [`randBool(random?)`](docs/API.md#randchanceprobability-random)'
+        '| [`rand.bool()`](docs/API.md#randboolrandom) | [`randBool(random?)`](docs/API.md#randboolrandom)',
+        '| [`rand.bool()`](docs/API.md#randboolrandom) | [`randBool(random?)`](docs/API.md#randchanceprobability-random)'
       ),
     /incorrect generator link.*randBool/
+  ],
+  [
+    'wrong method target',
+    (text) =>
+      text.replace(
+        '[`rand.bool()`](docs/API.md#randboolrandom)',
+        '[`rand.bool()`](docs/API.md#randchanceprobability-random)'
+      ),
+    /incorrect generator method link.*bool/
   ]
 ])
   test('README: rejects generator method index with ' + name, async (t) => {

@@ -8,7 +8,7 @@
 - **Version:** [2.0.1](CHANGELOG.md)
 - **Licence:** [MIT](LICENSE.md)
 
-Generate random booleans, numbers, strings and dates. Pick an item with optional weights, sample a collection or shuffle an array. Supply your own random source for repeatable tests.
+Generate random booleans, numbers, strings and dates. Pick an item with optional weights, sample a collection or shuffle an array. Supply a deterministic random source for repeatable tests.
 
 The default source, `Math.random()`, is non-cryptographic. Use a dedicated cryptographic API for secrets such as passwords and authentication tokens.
 
@@ -49,15 +49,17 @@ yarn add go-random
 <!-- prettier-ignore -->
 | Environment | Requirement |
 | --- | --- |
-| CommonJS root and function subpaths | Node.js 8.0.0 or later. |
-| Native ES modules | Node.js 14.0.0 or later, or Node.js 12.17.0+ within 12.x. |
+| CommonJS | Node.js 8.0.0 or later. |
+| ES modules | Node.js 14.0.0 or later, or Node.js 12.x from 12.17.0. |
 | Browser | ES2017 syntax and standard built-ins, including `Math.clz32`, `Number.isSafeInteger`, `String.prototype.repeat` and `Array.from` for iterable inputs. Use the standalone UMD bundle, or a browser with native module support and the `es/` directory served intact. |
 
-`Symbol` and its `iterator` member are optional for loading and for arrays, Unicode strings, array-like inputs and ordinary records. Map/Set constructors are not used internally; supplied instances are consumed through their iterator protocol when available. Without that protocol, the normal array-like/record fallbacks apply, and unsupported instances behave as empty collections. The UMD global falls back to the script global when `globalThis` is absent or `null`. See [collection capabilities](docs/API.md#collection-capabilities) for the results and errors.
+- **CommonJS entry points.** The package root and function subpaths work across the supported Node.js range. Legacy `src/` function paths remain available.
+- **Optional features.** `Symbol` and its `iterator` member are optional for loading and for arrays, Unicode strings, array-like inputs and ordinary records. The runtime consumes supplied `Map` and `Set` instances through their iterator protocol when available, without using either constructor internally. In the absence of that protocol, the normal array-like and record fallbacks apply, and unsupported instances behave as empty collections. See [collection capabilities](docs/API.md#collection-capabilities) for the results and errors.
+- **Browser global.** The UMD global falls back to the script global when `globalThis` is absent or `null`.
+- **Browser checks.** Capability-absence tests cover partial environments. Browser release checks cover only current Chrome, Chromium, Firefox and WebKit.
+- **Package layout.** Build `package/` from the private source checkout or install a verified tarball to use the consumer package.
 
-Capability-absence tests cover partial environments; they do not establish historical-browser compatibility. The browser release checks run in current Chrome, Chromium, Firefox and WebKit.
-
-CommonJS function subpaths work on every supported Node.js version, including Node.js 8. The legacy `src/` function paths remain available. The source checkout is private; build `package/` or install a verified tarball for a consumer package.
+See [Development](#development) for contributor requirements.
 
 ## Usage
 
@@ -68,9 +70,8 @@ your app uses, which helps bundlers remove unused code through tree shaking.
 
 <!-- prettier-ignore -->
 ```javascript
-import { randBool, randInt, randPick, randSample } from "go-random";
+import { randInt, randPick, randSample } from "go-random";
 
-randBool();                      // => true or false
 randInt(3);                      // => an integer between 0 and 3
 randInt(1, 3);                   // => an integer between 1 and 3
 randPick(["a", "b", "c"]);       // => "a", "b" or "c"
@@ -91,7 +92,7 @@ rand.int(1, 6);                  // => an integer between 1 and 6
 rand.pick(["a", "b"]);           // => "a" or "b"
 ```
 
-The CommonJS export object and browser `goRandom` global expose the same short methods. See [namespace aliases](docs/API.md#namespace-aliases).
+The CommonJS export object and browser [`goRandom`](docs/API.md#namespace-aliases) global expose the same short methods. See [namespace aliases](docs/API.md#namespace-aliases).
 
 ### CommonJS
 
@@ -133,8 +134,6 @@ CommonJS subpaths return the function directly. The legacy `go-random/src/randBo
 
 ### Browser
 
-Load Go Random from jsDelivr or host a bundle yourself:
-
 - [Minified bundle](https://cdn.jsdelivr.net/npm/go-random@2.0.1/dist/go-random.min.js)
 - [Readable bundle](https://cdn.jsdelivr.net/npm/go-random@2.0.1/dist/go-random.js)
 
@@ -153,10 +152,13 @@ Both bundles expose [`goRandom`](docs/API.md#namespace-aliases) when loaded with
 </script>
 ```
 
-Both bundles are included under `dist/` in the npm package and support CommonJS and AMD loaders. Both bundles include source maps to the original authored modules.
+Both bundles support CommonJS and AMD loaders and include source maps and licence notices.
 
-For native browser modules, serve the `es` directory with its structure intact.
+**Native browser modules**
 
+Serve the complete `es/` directory beside your HTML page.
+
+<!-- prettier-ignore -->
 ```html
 <script type="module">
   import { randInt } from './es/index.js';
@@ -255,7 +257,7 @@ See the **[full API documentation](docs/API.md)** for parameters, return values,
 | --- | --- | --- |
 | [`randIndex(collection?, ratios?, random?)`](docs/API.md#randindexcollection-ratios-random) | Selects a random zero-based position in a collection, optionally using weights. | **`number`**<br><br>The selected zero-based position, or `-1` when nothing is selectable. |
 | [`randPick(collection?, ratios?, random?)`](docs/API.md#randpickcollection-ratios-random) | Selects a random item from a collection, optionally using weights. | **[`CollectionItem<C> \| undefined`](docs/API.md#collectionitemc)**<br><br>The selected item, or `undefined` when nothing is selectable; an index with no own or inherited value yields `undefined`. |
-| [`createPicker(collection?, ratios?, random?)`](docs/API.md#createpickercollection-ratios-random) | Creates a reusable function that selects random items from a shallow snapshot of a collection and its weights. | **`Function`** — [`() => CollectionItem<C> \| undefined`](docs/API.md#collectionitemc)<br><br>A reusable zero-argument picker that returns a selected item, or `undefined` when nothing is selectable or an indexed position has no value. |
+| [`createPicker(collection?, ratios?, random?)`](docs/API.md#createpickercollection-ratios-random) | Creates a reusable [picker function](docs/API.md#picker) that selects random items from a shallow snapshot of a collection and its weights. | **`Function`** — [`() => CollectionItem<C> \| undefined`](docs/API.md#collectionitemc)<br><br>A reusable zero-argument picker that returns a selected item, or `undefined` when nothing is selectable or an indexed position has no value. |
 
 ### Shuffling and sampling
 
@@ -287,26 +289,26 @@ rand.bool();                   // => true
 randBool(source);              // => true
 ```
 
-Each generator method uses the source captured by `createRandom()`. The second
-column links to the corresponding standalone function's documentation.
+Each generator method uses the source captured by [`createRandom()`](docs/API.md#createrandomsource). Both
+signatures link to the corresponding standalone function's documentation.
 
 | Generator method | Standalone function reference |
 | --- | --- |
-| `rand.bool()` | [`randBool(random?)`](docs/API.md#randboolrandom) |
-| `rand.int(max?)` | [`randInt(max?)`](docs/API.md#randintmin-max-random) |
-| `rand.int(min?, max?)` | [`randInt(min?, max?, random?)`](docs/API.md#randintmin-max-random) |
-| `rand.float(max?)` | [`randFloat(max?)`](docs/API.md#randfloatmin-max-decimalplaces-random) |
-| `rand.float(min?, max?, decimalPlaces?)` | [`randFloat(min?, max?, decimalPlaces?, random?)`](docs/API.md#randfloatmin-max-decimalplaces-random) |
-| `rand.string(length?, chars?)` | [`randStr(length?, chars?, random?)`](docs/API.md#randstrlength-chars-random) |
-| `rand.date(max?)` | [`randDate(max?)`](docs/API.md#randdatemin-max-random) |
-| `rand.date(min?, max?)` | [`randDate(min?, max?, random?)`](docs/API.md#randdatemin-max-random) |
-| `rand.index(collection?, ratios?)` | [`randIndex(collection?, ratios?, random?)`](docs/API.md#randindexcollection-ratios-random) |
-| `rand.pick(collection?, ratios?)` | [`randPick(collection?, ratios?, random?)`](docs/API.md#randpickcollection-ratios-random) |
-| `rand.createPicker(collection?, ratios?)` | [`createPicker(collection?, ratios?, random?)`](docs/API.md#createpickercollection-ratios-random) |
-| `rand.shuffle(collection?)` | [`randShuffle(collection?, random?)`](docs/API.md#randshufflecollection-random) |
-| `rand.shuffleInPlace(items)` | [`randShuffleInPlace(items, random?)`](docs/API.md#randshuffleinplaceitems-random) |
-| `rand.sample(collection, count)` | [`randSample(collection, count, random?)`](docs/API.md#randsamplecollection-count-random) |
-| `rand.chance(probability)` | [`randChance(probability, random?)`](docs/API.md#randchanceprobability-random) |
+| [`rand.bool()`](docs/API.md#randboolrandom) | [`randBool(random?)`](docs/API.md#randboolrandom) |
+| [`rand.int(max?)`](docs/API.md#randintmin-max-random) | [`randInt(max?)`](docs/API.md#randintmin-max-random) |
+| [`rand.int(min?, max?)`](docs/API.md#randintmin-max-random) | [`randInt(min?, max?, random?)`](docs/API.md#randintmin-max-random) |
+| [`rand.float(max?)`](docs/API.md#randfloatmin-max-decimalplaces-random) | [`randFloat(max?)`](docs/API.md#randfloatmin-max-decimalplaces-random) |
+| [`rand.float(min?, max?, decimalPlaces?)`](docs/API.md#randfloatmin-max-decimalplaces-random) | [`randFloat(min?, max?, decimalPlaces?, random?)`](docs/API.md#randfloatmin-max-decimalplaces-random) |
+| [`rand.string(length?, chars?)`](docs/API.md#randstrlength-chars-random) | [`randStr(length?, chars?, random?)`](docs/API.md#randstrlength-chars-random) |
+| [`rand.date(max?)`](docs/API.md#randdatemin-max-random) | [`randDate(max?)`](docs/API.md#randdatemin-max-random) |
+| [`rand.date(min?, max?)`](docs/API.md#randdatemin-max-random) | [`randDate(min?, max?, random?)`](docs/API.md#randdatemin-max-random) |
+| [`rand.index(collection?, ratios?)`](docs/API.md#randindexcollection-ratios-random) | [`randIndex(collection?, ratios?, random?)`](docs/API.md#randindexcollection-ratios-random) |
+| [`rand.pick(collection?, ratios?)`](docs/API.md#randpickcollection-ratios-random) | [`randPick(collection?, ratios?, random?)`](docs/API.md#randpickcollection-ratios-random) |
+| [`rand.createPicker(collection?, ratios?)`](docs/API.md#createpickercollection-ratios-random) | [`createPicker(collection?, ratios?, random?)`](docs/API.md#createpickercollection-ratios-random) |
+| [`rand.shuffle(collection?)`](docs/API.md#randshufflecollection-random) | [`randShuffle(collection?, random?)`](docs/API.md#randshufflecollection-random) |
+| [`rand.shuffleInPlace(items)`](docs/API.md#randshuffleinplaceitems-random) | [`randShuffleInPlace(items, random?)`](docs/API.md#randshuffleinplaceitems-random) |
+| [`rand.sample(collection, count)`](docs/API.md#randsamplecollection-count-random) | [`randSample(collection, count, random?)`](docs/API.md#randsamplecollection-count-random) |
+| [`rand.chance(probability)`](docs/API.md#randchanceprobability-random) | [`randChance(probability, random?)`](docs/API.md#randchanceprobability-random) |
 
 ### String constants
 
@@ -338,17 +340,17 @@ A custom source can draw from a cryptographic generator. Go Random does not asse
 
 ### Namespace aliases
 
-The default ES module import, CommonJS export object, browser `goRandom` global and objects returned by [`createRandom()`](docs/API.md#createrandomsource) expose short names such as [`int`](docs/API.md#randintmin-max-random), [`pick`](docs/API.md#randpickcollection-ratios-random) and [`shuffle`](docs/API.md#randshufflecollection-random). Use canonical names such as [`randInt`](docs/API.md#randintmin-max-random) for named root imports and function subpaths. See [namespace aliases](docs/API.md#namespace-aliases) for the complete mapping.
+The default ES module import, CommonJS export object, browser [`goRandom`](docs/API.md#namespace-aliases) global and objects returned by [`createRandom()`](docs/API.md#createrandomsource) expose short names such as [`int`](docs/API.md#randintmin-max-random), [`pick`](docs/API.md#randpickcollection-ratios-random) and [`shuffle`](docs/API.md#randshufflecollection-random). Use canonical names such as [`randInt`](docs/API.md#randintmin-max-random) for named root imports and function subpaths. See [namespace aliases](docs/API.md#namespace-aliases) for the complete mapping.
 
 ## TypeScript
 
 TypeScript declarations are included; no separate `@types` package is required.
 
-Collection calls infer item types; general arrays and array-like inputs include possible `undefined` holes. Guard results before use.
+Collection calls infer item types from the input. Fixed tuples retain known slots, while general arrays and array-like inputs can yield `undefined` for holes. Broad `unknown` or `object` inputs retain conservative result types. Bind or wrap any callback with a required receiver before passing it as a [`RandomSource`](docs/API.md#random-sources).
 
-Consumer declarations support TypeScript 4.8 or later (minimum checks use 4.8.4). Use `Node16`, `NodeNext` or `Bundler` module resolution for native ESM imports. Physical CommonJS entries and declarations also support focused imports with legacy `node`/`node10` resolution; default-import interop follows your TypeScript settings.
+Consumer declarations require TypeScript 4.8 or later. For native ES module imports, use `Node16`, `NodeNext` or `Bundler` module resolution. `Bundler` requires TypeScript 5.0 or later. Legacy `node`/`node10` resolution supports the CommonJS package root and function subpaths. Default-import interop follows your TypeScript settings. Use the package root or function subpaths for typed imports. The standalone UMD bundles and browser global have no declaration entry.
 
-For mixed `import`/`require` projects using `module: "preserve"` with `moduleResolution: "bundler"`, TypeScript 5.4.2 has a file-order-dependent resolver bug. Use TypeScript 5.8.3 or later for that configuration; the 5.4.2 checks pass with Node16/NodeNext and ESM-only Bundler projects.
+Use TypeScript 5.8.3 or later for projects that mix `import` and `require` with `module: "preserve"` and `moduleResolution: "bundler"`. TypeScript 5.4.2 can select the wrong declaration format depending on file order in that configuration.
 
 <!-- prettier-ignore -->
 ```typescript
@@ -373,64 +375,68 @@ for (const selectedUser of selectedUsers) {
 }
 ```
 
-Typed consumers use the root or focused function imports; standalone UMD files and the browser global have no declaration entry. [`RandomSource`](docs/API.md#random-sources) rejects an explicitly required receiver; bind or wrap such methods before passing them.
-
-Broad `unknown` or `object` inputs retain conservative types. Fixed tuples keep known slots. Runtime validation still applies, and types cannot describe undisclosed properties or concurrent mutation. See [TypeScript details](docs/API.md#typescript) for structural strings, iterators, enums and in-place array limitations.
+See the [typing contracts and examples](docs/API.md#typescript) for structural strings, iterator fallbacks, enums and in-place array limits, and the [compiler compatibility checks](https://github.com/fishgoldworks/go-random/blob/HEAD/docs/test-coverage.md#inline-collection-declarations) for tested module-resolution configurations.
 
 ## Performance
 
-Unweighted array selection takes expected O(1) time. One-off weighted selection takes O(n) overall; use [`createPicker`](docs/API.md#createpickercollection-ratios-random) to preprocess repeated draws. Other supported collections are materialised for selection; convert a reused large iterable or array-like input once outside a hot loop. Weight arithmetic uses floating-point numbers, so very small weights relative to large ones can be lost to precision. From a source checkout, run `npm run benchmark` or `npm run benchmark:features` to measure current workloads.
+Unweighted array selection takes expected O(1) time. One-off weighted selection takes O(n) time. For repeated weighted draws, [`createPicker()`](docs/API.md#createpickercollection-ratios-random) uses O(n) setup time and storage, then takes O(log n) per draw. Other supported collections are materialised for selection. Convert a reused large iterable or array-like input to an array once outside a hot loop. Floating-point arithmetic can lose very small weights when they are combined with much larger ones.
+
+The [benchmark instructions](https://github.com/fishgoldworks/go-random/blob/HEAD/CONTRIBUTING.md#benchmarks) cover generation, collection selection, picker setup and draws, shuffling and sampling.
 
 ## Migration
 
-When upgrading from the published 1.0.3 package to 2.0.0:
+Follow these steps when upgrading from the published 1.0.3 package to 2.0.0.
 
 - Use finite bounds with [`randInt`](docs/API.md#randintmin-max-random) and [`randFloat`](docs/API.md#randfloatmin-max-decimalplaces-random). For integer generation, the inward-rounded endpoints must be safe and contain at least one integer.
 - Treat fixed-precision [`randFloat`](docs/API.md#randfloatmin-max-decimalplaces-random) results as numbers. Use `toFixed()` for display text and supply an interval containing a valid decimal tick.
 - Match array weights to item counts in [`randIndex`](docs/API.md#randindexcollection-ratios-random) and [`randPick`](docs/API.md#randpickcollection-ratios-random). Use named weights only for ordinary records and remove extra weight keys.
-- [`randStr`](docs/API.md#randstrlength-chars-random) now counts Unicode code points, rejects lone surrogates and caps output at 1,000,000 code points. Convert boxed alphabets to primitive strings and other array-like alphabets to string-token arrays; see the [alphabet conversion steps](docs/migration.md#additional-input-changes-from-103).
-- Non-array, non-text collections now use callable iterators before indexed or record data. Use integral array-like lengths and copy indexed values into arrays to retain indexed selection; see the [collection input migration steps](docs/migration.md#additional-input-changes-from-103).
-- Update seeded-output and draw-count expectations: the random mapping algorithms changed, so 1.0.3's mocked or seeded sequences are not preserved.
+- Update [`randStr`](docs/API.md#randstrlength-chars-random) callers to count Unicode code points, reject lone surrogates and stay within 1,000,000 code points. Convert boxed alphabets to primitive strings and other array-like alphabets to string-token arrays using the [alphabet conversion steps](docs/migration.md#additional-input-changes-from-103).
+- Use integral array-like lengths. Outside arrays and text, callable iterators take precedence over indexed or record data. Follow the [collection input migration steps](docs/migration.md#additional-input-changes-from-103) to retain indexed selection.
+- Update seeded-output and draw-count expectations for the [changed random mapping](docs/migration.md#existing-api-behaviour-changes-from-1x).
 - Replace private deep imports with [public root/function subpaths](#function-subpaths) and check [format-specific runtime support](#runtime-support).
-- Update script-tag code from `Random` to [`goRandom`](docs/migration.md#browser-global).
+- Replace `Random` with [`goRandom`](docs/API.md#namespace-aliases) in script-tag code. The [browser migration notes](docs/migration.md#browser-global) describe using `exports.goRandom` with exports-only UMD loaders.
 - Check TypeScript callers against the bundled declarations, guarding possible `undefined` slots and narrowing iterator fallback values. See the [TypeScript upgrade notes](docs/migration.md#using-bundled-typescript-declarations).
 
-See the [1.0.3 upgrade guide](docs/migration.md) for detailed rules and conversion examples, and the [changelog](CHANGELOG.md) for other changes.
+See the [1.0.3 upgrade guide](docs/migration.md) for detailed rules and conversion examples.
 
 ## Development
 
-Use npm for development. Contributor tools require Node.js **22.16.0 or later, excluding Node.js 23**. This requirement is separate from [consumer runtime support](#runtime-support). Contributor checks use TypeScript 5.8.3.
+Use npm for development. Contributor tools require Node.js 22.16.0 or later in the 22.x line, or 24.0.0 or later. Contributor checks use TypeScript 5.8.3. See [Runtime support](#runtime-support) for consumer requirements.
 
 ```sh
 npm ci
-npm run docs
 npm run build
 npm test
 ```
 
-Edit `scripts/README.template.md` and `scripts/API.template.md`. `npm run docs` regenerates `README.md` and `docs/API.md`, sharing the API summary, metadata and navigation. `npm run build` also regenerates these documents and assembles the consumer package under `package/`, including browser bundles in `package/dist/` and declarations. Use `npm run docs` for documentation-only updates.
-
-Run the standard verification gate:
+Edit `scripts/README.template.md` and `scripts/API.template.md`. `npm run build` regenerates `README.md` and `docs/API.md`, then assembles the consumer package under `package/` with runtime files, declarations and consumer documentation. It writes the browser bundles to `package/dist/`. Use `npm run docs` for documentation-only updates. Tests, benchmarks, scripts and maintainer guides stay in the source repository.
 
 ```sh
 npm run verify
 ```
 
-`npm run verify` checks lint, formatting, generated documentation, executable examples, source coverage, declarations, build recovery, tooling, bundles, modules, mutations, release machinery and an installed package against one tarball. For the complete gate, set `NODE8_BIN` to Node.js 8.0.0 and run `npm run verify:all`; it adds real Chrome plus Chromium, Firefox and WebKit checks, including the packaged browser examples. Reuse a retained archive with `npm run verify -- --tarball /path/to/package.tgz`; verification compares it with a fresh complete build of the current checkout. Install the managed test browsers with `npx playwright install chromium firefox webkit`. See the [development guide](https://github.com/fishgoldworks/go-random/blob/HEAD/CONTRIBUTING.md) for exact-runtime and browser setup, local installation, build design and release procedures.
+`npm run verify` checks lint, formatting, generated documentation, examples, source coverage, declarations, build recovery, package contents and installed consumers. It also checks the bundles, native modules and a bounded set of mutations.
 
-The coverage badge measures executable source-line coverage. The documentation badge measures public API reference coverage. It checks reference sections for all 13 public functions and 3 constants, plus 11 aliases and factory methods. Neither badge guarantees correctness for every input. See the [test coverage map](https://github.com/fishgoldworks/go-random/blob/HEAD/docs/test-coverage.md) for the contracts and checks behind these figures.
+`npm run verify:all` adds a Node.js 8.0.0 consumer check and Chrome, Chromium, Firefox and WebKit checks against the same archive, including the packaged browser examples. Install Chrome or Chromium, the managed Playwright engines and Node.js 8.0.0 before running the full gate.
+
+```sh
+npx playwright install chromium firefox webkit
+NODE8_BIN=/path/to/node-v8.0.0/bin/node npm run verify:all
+```
+
+Run `npm run pack:package` to build and pack a local candidate in `artifacts/`. Both verification commands accept `--tarball /path/to/go-random.tgz` after `--` to check an existing archive against a fresh build.
+
+The coverage badge measures executable source-line coverage. The documentation badge measures reference coverage for all 13 public functions and 3 constants, plus 11 aliases and factory methods.
+
+See the [contributor guide](https://github.com/fishgoldworks/go-random/blob/HEAD/CONTRIBUTING.md) for browser and exact-runtime setup, local installation and release verification.
 
 ## Further reading
 
-- [Full API documentation](docs/API.md): signatures, parameters, examples and behavioural contracts.
-- [Changelog](CHANGELOG.md): release changes.
-- [Migration guide](docs/migration.md): changes for callers upgrading from v1.
-- [Development guide](https://github.com/fishgoldworks/go-random/blob/HEAD/CONTRIBUTING.md): build design, commands, benchmarks and release checks.
-- [Test coverage map](https://github.com/fishgoldworks/go-random/blob/HEAD/docs/test-coverage.md): tested contracts and validation limits.
-
-The npm package contains runtime files, declarations, browser bundles and consumer
-documentation, including `README.md` and `docs/API.md`. Tests, benchmarks, scripts and maintainer guides stay in the source
-repository.
+- [Full API documentation](docs/API.md) covers signatures, parameters, return values, errors and examples.
+- [Changelog](CHANGELOG.md) records release changes.
+- [Development guide](https://github.com/fishgoldworks/go-random/blob/HEAD/CONTRIBUTING.md) covers build design, benchmarks and release checks.
+- [Migration guide](docs/migration.md) explains the changes and upgrade steps for callers on 1.0.3.
+- [Test coverage map](https://github.com/fishgoldworks/go-random/blob/HEAD/docs/test-coverage.md) describes tested contracts and validation limits.
 
 ## Licence
 
