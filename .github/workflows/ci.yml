@@ -29,6 +29,12 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium firefox webkit
+      - name: Select Playwright Chromium for the direct browser check
+        shell: bash
+        run: |
+          chromium=$(node -p 'require("playwright").chromium.executablePath()')
+          test -x "$chromium"
+          printf 'CHROME_BIN=%s\n' "$chromium" >> "$GITHUB_ENV"
       # Build and pack once; installed Node consumers and all browser checks share it.
       - run: npm run verify:all
       - name: Reject generated drift
